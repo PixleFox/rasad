@@ -58,18 +58,19 @@ function setJsonLd(id, data) {
 export default function Seo() {
   const { pathname } = useLocation()
   useEffect(() => {
-    const managerPage = pathname.startsWith('/managers/')
-    const blogMatch = pathname.match(/^\/blog\/([^/]+)$/)
+    const normalizedPath = pathname === '/' ? '/' : pathname.replace(/\/+$/, '')
+    const managerPage = normalizedPath.startsWith('/managers/')
+    const blogMatch = normalizedPath.match(/^\/blog\/([^/]+)$/)
     const blogPost = blogMatch ? getBlogPost(decodeURIComponent(blogMatch[1])) : null
-    const riskPage = pathname === '/recommendation' || pathname === '/risk-assessment' || pathname === '/risk-test' || pathname === '/risk-profile-test'
+    const riskPage = normalizedPath === '/recommendation' || normalizedPath === '/risk-assessment' || normalizedPath === '/risk-test' || normalizedPath === '/risk-profile-test'
     const page = blogPost
       ? { title: `${blogPost.title} | رصد`, description: blogPost.description }
       : managerPage
       ? { title: 'اطلاعات مدیر صندوق | رصد', description: 'داشبورد دارایی، عملکرد و صندوق‌های تحت مدیریت نهاد مالی.' }
-      : pages[pathname] || DEFAULT
-    const canonicalPath = riskPage ? riskSeoPage.canonicalPath : pathname === '/' ? '/' : pathname.replace(/\/$/, '')
+      : pages[normalizedPath] || DEFAULT
+    const canonicalPath = riskPage ? riskSeoPage.canonicalPath : normalizedPath
     const canonicalUrl = `https://ra100.ir${canonicalPath}`
-    const noindex = pathname.startsWith('/admin/') || pathname === '/triggers'
+    const noindex = normalizedPath.startsWith('/admin/') || normalizedPath === '/triggers'
     document.title = page.title
     setMeta('meta[name="description"]', { name: 'description', content: page.description })
     setMeta('meta[name="robots"]', { name: 'robots', content: noindex ? 'noindex, nofollow' : 'index, follow, max-image-preview:large' })

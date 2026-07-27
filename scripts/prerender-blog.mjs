@@ -215,7 +215,45 @@ function postBody(post) {
         <h2>پرسش‌های پرتکرار</h2>
         ${post.faq.map((item) => `<h3>${escapeHtml(item.question)}</h3><p>${escapeHtml(item.answer)}</p>`).join('\n')}
       </section>
+      <section>
+        <h2>مسیرهای مرتبط در رصد</h2>
+        <ul>${post.relatedLinks.map((link) => `<li><a href="${escapeHtml(link.to)}">${escapeHtml(link.label)}</a></li>`).join('\n')}</ul>
+      </section>
+      ${post.sources?.length ? `
+        <section>
+          <h2>منابع رسمی</h2>
+          <ul>${post.sources.map((source) => `<li><a href="${escapeHtml(source.href)}">${escapeHtml(source.label)}</a></li>`).join('\n')}</ul>
+        </section>
+      ` : ''}
     </article>
+  `
+}
+
+function rankingBody() {
+  return `
+    <main dir="rtl">
+      <nav aria-label="breadcrumb"><a href="/">رصد</a> / <span>رتبه‌بندی صندوق‌های سرمایه‌گذاری</span></nav>
+      <h1>رتبه‌بندی صندوق‌های سرمایه‌گذاری ایران</h1>
+      <p>در صفحه رتبه‌بندی صندوق‌های سرمایه‌گذاری رصد می‌توانید جایگاه صندوق‌ها را بر اساس بازدهی یا دارایی تحت مدیریت و در بازه زمانی انتخابی بررسی کنید. رتبه‌بندی برای غربال‌گری و مقایسه اولیه است و به‌تنهایی توصیه خرید یا فروش محسوب نمی‌شود.</p>
+      <section>
+        <h2>رتبه‌بندی صندوق‌ها را چگونه بخوانیم؟</h2>
+        <p>ابتدا گروه صندوق را مشخص کنید؛ صندوق‌های سهامی، درآمد ثابت، مختلط، طلا، اهرمی و شاخصی هدف و سطح ریسک یکسانی ندارند. سپس معیار رتبه‌بندی و بازه زمانی را کنترل کنید و عملکرد صندوق را در بیش از یک بازه ببینید.</p>
+      </section>
+      <section>
+        <h2>چه معیارهایی کنار رتبه مهم‌اند؟</h2>
+        <ul>
+          <li>نوع صندوق و تناسب آن با هدف و افق زمانی سرمایه‌گذار</li>
+          <li>پایداری بازدهی در بازه‌های مختلف، نه فقط رتبه یک دوره کوتاه</li>
+          <li>دارایی تحت مدیریت، نقدشوندگی و شیوه صدور و ابطال یا معامله</li>
+          <li>ریسک، نوسان و ویژگی‌های خاص هر گروه صندوق</li>
+        </ul>
+      </section>
+      <section>
+        <h2>بعد از رتبه‌بندی چه کنیم؟</h2>
+        <p>چند صندوق هم‌گروه را انتخاب کنید و در <a href="/compare">صفحه مقایسه صندوق‌ها</a> کنار هم ببینید. اگر هنوز سطح ریسک مناسب خود را نمی‌دانید، ابتدا <a href="/risk-assessment">آزمون ریسک پذیری رصد</a> را انجام دهید.</p>
+      </section>
+      <p><a href="/blog/fund-ranking-guide">راهنمای کامل خواندن رتبه‌بندی صندوق‌ها</a></p>
+    </main>
   `
 }
 
@@ -301,6 +339,28 @@ writePage('/blog', {
   }],
 })
 
+writePage('/ranking', {
+  title: 'رتبه‌بندی صندوق‌های سرمایه‌گذاری ایران | رصد',
+  description: 'رتبه‌بندی صندوق‌های سرمایه‌گذاری ایران بر اساس بازدهی و دارایی در بازه دلخواه، همراه با مسیر مقایسه صندوق‌های هم‌گروه در رصد.',
+  canonical: `${siteUrl}/ranking`,
+  keywords: ['رتبه بندی صندوق های سرمایه گذاری', 'مقایسه رتبه صندوق ها', 'رتبه صندوق های درآمد ثابت', 'رتبه صندوق های سهامی'],
+  body: rankingBody(),
+  jsonLd: [
+    {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: 'رتبه‌بندی صندوق‌های سرمایه‌گذاری ایران',
+      description: 'رتبه‌بندی صندوق‌های سرمایه‌گذاری ایران بر اساس بازدهی و دارایی در بازه دلخواه.',
+      url: `${siteUrl}/ranking`,
+      inLanguage: 'fa-IR',
+    },
+    breadcrumbJsonLd([
+      { name: 'رصد', url: `${siteUrl}/` },
+      { name: 'رتبه‌بندی صندوق‌ها', url: `${siteUrl}/ranking` },
+    ]),
+  ],
+})
+
 for (const post of blogPosts) {
   const canonical = `${siteUrl}/blog/${post.slug}`
   writePage(`/blog/${post.slug}`, {
@@ -346,4 +406,20 @@ for (const route of [riskSeoPage.canonicalPath, ...riskSeoPage.aliases]) {
   })
 }
 
-console.log(`Prerendered 2 brand pages, ${blogPosts.length + 1} blog pages and ${riskSeoPage.aliases.length + 1} risk pages.`)
+function refreshSitemap() {
+  const sitemapPath = path.join(root, 'public', 'sitemap.xml')
+  const current = fs.readFileSync(sitemapPath, 'utf8')
+  const withoutBlogUrls = current.replace(/\n\s*<url><loc>https:\/\/ra100\.ir\/blog(?:\/[^<]*)?<\/loc><lastmod>[^<]+<\/lastmod><priority>[^<]+<\/priority><\/url>/g, '')
+  const latestBlogDate = blogPosts.reduce((latest, post) => post.updatedAt > latest ? post.updatedAt : latest, '')
+  const blogUrls = [
+    `  <url><loc>${siteUrl}/blog</loc><lastmod>${latestBlogDate}</lastmod><priority>0.8</priority></url>`,
+    ...blogPosts.map((post) => `  <url><loc>${siteUrl}/blog/${escapeHtml(post.slug)}</loc><lastmod>${post.updatedAt}</lastmod><priority>0.8</priority></url>`),
+  ].join('\n')
+  const updated = withoutBlogUrls.replace(/\n<\/urlset>\s*$/, `\n${blogUrls}\n</urlset>\n`)
+
+  fs.writeFileSync(sitemapPath, updated)
+  fs.writeFileSync(path.join(dist, 'sitemap.xml'), updated)
+}
+
+refreshSitemap()
+console.log(`Prerendered 2 brand pages, 1 ranking page, ${blogPosts.length + 1} blog pages and ${riskSeoPage.aliases.length + 1} risk pages.`)

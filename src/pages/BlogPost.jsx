@@ -1,5 +1,5 @@
 import { Link, Navigate, useParams } from 'react-router-dom'
-import { ArrowRight, BookOpen, CalendarDays, Clock, Sparkles } from 'lucide-react'
+import { ArrowRight, BookOpen, CalendarDays, Clock, ExternalLink, Sparkles } from 'lucide-react'
 import { blogPosts, getBlogPost } from '../data/blogPosts'
 
 function formatDate(date) {
@@ -81,6 +81,23 @@ export default function BlogPost() {
               ))}
             </div>
           </section>
+
+          {post.sources?.length > 0 && (
+            <section className="mt-8 rounded-2xl border border-white/10 bg-white/[0.025] p-5">
+              <h2 className="mb-2 text-lg text-white" style={{ fontWeight: 900 }}>منابع رسمی</h2>
+              <p className="mb-4 text-xs leading-6 text-text-muted" style={{ fontWeight: 600 }}>مفاهیم این راهنما با منابع آموزش سرمایه‌گذار زیر تطبیق داده شده‌اند.</p>
+              <ul className="space-y-3" dir="ltr">
+                {post.sources.map((source) => (
+                  <li key={source.href}>
+                    <a href={source.href} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-left text-xs leading-6 text-neon-cyan transition-colors hover:text-neon-green">
+                      <ExternalLink size={14} className="shrink-0" />
+                      {source.label}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
         </div>
 
         <section className="mt-10">
