@@ -209,6 +209,14 @@ function postBody(post) {
           <h2>${escapeHtml(section.heading)}</h2>
           ${section.body ? section.body.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('\n') : ''}
           ${section.list ? `<ul>${section.list.map((item) => `<li>${escapeHtml(item)}</li>`).join('\n')}</ul>` : ''}
+          ${section.table ? `
+            <table>
+              <caption>${escapeHtml(section.table.caption)}</caption>
+              <thead><tr>${section.table.headers.map((header) => `<th scope="col">${escapeHtml(header)}</th>`).join('')}</tr></thead>
+              <tbody>${section.table.rows.map((row) => `<tr>${row.map((cell) => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('\n')}</tbody>
+            </table>
+            ${section.table.note ? `<p>${escapeHtml(section.table.note)}</p>` : ''}
+          ` : ''}
         </section>
       `).join('\n')}
       <section>

@@ -54,6 +54,34 @@ export default function BlogPost() {
                     ))}
                   </ul>
                 )}
+                {section.table && (
+                  <div className="mt-5 overflow-hidden rounded-2xl border border-neon-cyan/15 bg-space/45">
+                    <div className="overflow-x-auto">
+                      <table className="w-full min-w-[640px] border-collapse text-right text-sm">
+                        <caption className="border-b border-white/10 px-4 py-3 text-right text-sm text-white" style={{ fontWeight: 900 }}>
+                          {section.table.caption}
+                        </caption>
+                        <thead className="bg-neon-cyan/10 text-neon-cyan">
+                          <tr>
+                            {section.table.headers.map((header) => (
+                              <th key={header} scope="col" className="border-b border-white/10 px-4 py-3 whitespace-nowrap" style={{ fontWeight: 900 }}>{header}</th>
+                            ))}
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {section.table.rows.map((row, rowIndex) => (
+                            <tr key={`${section.heading}-${rowIndex}`} className="border-b border-white/5 last:border-b-0">
+                              {row.map((cell, cellIndex) => (
+                                <td key={`${rowIndex}-${cellIndex}`} className={`px-4 py-3 leading-7 ${cellIndex === 0 ? 'text-text-primary' : 'text-text-muted'}`} style={{ fontWeight: cellIndex === 0 ? 800 : 600 }}>{cell}</td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                    {section.table.note && <p className="border-t border-white/10 px-4 py-3 text-xs leading-6 text-text-muted" style={{ fontWeight: 600 }}>{section.table.note}</p>}
+                  </div>
+                )}
               </section>
             ))}
           </div>
