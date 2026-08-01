@@ -2,7 +2,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { blogPosts } from '../src/data/blogPosts.js'
-import { riskSeoFaq, riskSeoKeywords, riskSeoPage, riskSeoSections } from '../src/data/riskSeo.js'
+import { riskResultBands, riskSeoFaq, riskSeoKeywords, riskSeoPage, riskSeoSections, riskSeoSources } from '../src/data/riskSeo.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const root = path.resolve(__dirname, '..')
@@ -269,18 +269,14 @@ function riskBody() {
   return `
     <main dir="rtl">
       <nav aria-label="breadcrumb">
-        <a href="/">سایت رصد</a> / <span>آزمون ریسک پذیری</span>
+        <a href="/">سایت رصد</a> / <span>تست ریسک پذیری</span>
       </nav>
-      <h1>آزمون ریسک پذیری رایگان و تست ریسک سنجی سرمایه گذاری</h1>
-      <p>آزمون ریسک پذیری رصد یک تست ریسک سنجی سرمایه گذاری است که کمک می‌کند قبل از انتخاب صندوق، میزان تحمل ریسک، واکنش شما به نوسان بازار و تیپ رفتاری سرمایه‌گذاری‌تان روشن‌تر شود.</p>
-      <p>در این صفحه می‌توانید تست ریسک پذیری را انجام دهید، نتیجه آموزشی دریافت کنید و سپس صندوق‌های مناسب‌تر را در سایت رصد مقایسه کنید. این آزمون برای عبارت‌های ${riskSeoKeywords.map(escapeHtml).join('، ')} طراحی شده است.</p>
+      <h1>تست ریسک پذیری سرمایه گذاری؛ سنجش رایگان در ۱۲ سؤال</h1>
+      <p><strong>پاسخ سریع:</strong> این تست در ۱۲ موقعیت واقعی، تحمل نوسان، استقلال تصمیم و انضباط رفتاری شما را می‌سنجد. در پایان امتیاز ۱۲ تا ۴۸، یکی از ۱۰ تیپ رفتاری و نکات قابل‌اقدام خود را دریافت می‌کنید.</p>
+      <p>نتیجه، تمایل رفتاری شما به ریسک را نشان می‌دهد؛ برای سنجش ریسک کامل باید توان مالی پذیرش زیان، افق زمانی، هدف سرمایه‌گذاری و نیاز به نقدینگی را هم جداگانه بررسی کنید.</p>
       <section>
-        <h2>آزمون ریسک پذیری چیست؟</h2>
-        <p>آزمون ریسک پذیری یا تست ریسک سنجی مجموعه‌ای از پرسش‌های رفتاری است که نشان می‌دهد فرد در برابر افت بازار، ضرر کوتاه‌مدت، سود ناگهانی، توصیه اطرافیان و تصمیم‌گیری در شرایط نامطمئن چه واکنشی دارد. شناخت این رفتارها برای انتخاب صندوق سرمایه‌گذاری اهمیت زیادی دارد.</p>
-      </section>
-      <section>
-        <h2>تست ریسک سنجی سرمایه گذاری چه کاربردی دارد؟</h2>
-        <p>نتیجه تست ریسک سنجی به شما نمی‌گوید دقیقاً چه چیزی بخرید، اما کمک می‌کند بدانید صندوق درآمد ثابت، صندوق طلا، صندوق سهامی یا صندوق اهرمی با روحیه و افق زمانی شما سازگارتر است یا نه. بعد از آزمون می‌توانید داده صندوق‌ها را در رصد دقیق‌تر مقایسه کنید.</p>
+        <h2>تست ریسک پذیری رصد چه چیزی را می‌سنجد؟</h2>
+        <p>سؤال‌ها واکنش شما به افت بازار، زیان، حرکت جمع، اطلاعات ناقص، پشیمانی و اعتمادبه‌نفس را بررسی می‌کنند. پاسخ درست یا غلط وجود ندارد؛ گزینه‌ای را انتخاب کنید که به رفتار واقعی شما نزدیک‌تر است.</p>
       </section>
       ${riskSeoSections.map((section) => `
         <section>
@@ -289,14 +285,30 @@ function riskBody() {
         </section>
       `).join('\n')}
       <section>
-        <h2>پرسش‌های پرتکرار آزمون ریسک سنجی</h2>
+        <h2>جدول تفسیر امتیاز تست ریسک پذیری</h2>
+        <div style="overflow-x:auto">
+          <table>
+            <thead><tr><th>امتیاز</th><th>برداشت اولیه</th><th>معنا</th><th>اقدام بعدی</th></tr></thead>
+            <tbody>${riskResultBands.map((band) => `<tr><td>${escapeHtml(band.score)}</td><td>${escapeHtml(band.label)}</td><td>${escapeHtml(band.meaning)}</td><td>${escapeHtml(band.action)}</td></tr>`).join('')}</tbody>
+          </table>
+        </div>
+        <p>این بازه‌ها خلاصه‌اند؛ نتیجه کامل یکی از ۱۰ تیپ رفتاری را نمایش می‌دهد.</p>
+      </section>
+      <section>
+        <h2>پرسش‌های پرتکرار سنجش ریسک</h2>
         ${riskSeoFaq.map((item) => `<h3>${escapeHtml(item.question)}</h3><p>${escapeHtml(item.answer)}</p>`).join('\n')}
       </section>
       <section>
         <h2>بعد از شناخت ریسک چه کار کنیم؟</h2>
         <p>بعد از انجام آزمون ریسک پذیری، بهتر است صندوق‌ها را فقط بر اساس بازدهی کوتاه‌مدت انتخاب نکنید. در رصد می‌توانید وارد صفحه <a href="/compare">مقایسه صندوق‌ها</a> یا <a href="/ranking">رتبه‌بندی صندوق‌ها</a> شوید و داده‌ها را کنار نتیجه تست ریسک سنجی ببینید.</p>
       </section>
-      <p><a href="/risk-assessment">شروع آزمون ریسک پذیری رایگان</a></p>
+      <section>
+        <h2>روش و منابع</h2>
+        <p>رصد میان تمایل رفتاری به ریسک و توان مالی پذیرش زیان تفاوت می‌گذارد. برای تصمیم واقعی، نتیجه را کنار افق زمانی، نیاز نقدینگی و هدف سرمایه‌گذاری ببینید.</p>
+        <ul>${riskSeoSources.map((source) => `<li><a href="${escapeHtml(source.url)}" rel="noreferrer">${escapeHtml(source.title)}</a></li>`).join('')}</ul>
+        <p>بازبینی محتوای صفحه: ۱۰ مرداد ۱۴۰۵</p>
+      </section>
+      <p><a href="/risk-assessment">شروع تست ریسک پذیری رایگان</a></p>
     </main>
   `
 }
@@ -385,9 +397,18 @@ for (const post of blogPosts) {
 const riskJsonLd = [
   {
     '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: 'تست ریسک پذیری سرمایه گذاری',
+    url: `${siteUrl}/risk-assessment`,
+    description: riskSeoPage.description,
+    inLanguage: 'fa-IR',
+    dateModified: riskSeoPage.updatedAt,
+  },
+  {
+    '@context': 'https://schema.org',
     '@type': 'SoftwareApplication',
-    name: 'آزمون ریسک پذیری رصد',
-    alternateName: ['تست ریسک پذیری', 'تست ریسک سنجی', 'آزمون ریسک سنجی سرمایه گذاری'],
+    name: 'تست ریسک پذیری رصد',
+    alternateName: ['سنجش ریسک سرمایه گذاری', 'پرسشنامه ریسک پذیری سرمایه گذاران'],
     url: `${siteUrl}/risk-assessment`,
     applicationCategory: 'FinanceApplication',
     operatingSystem: 'Web',
@@ -397,7 +418,7 @@ const riskJsonLd = [
   },
   breadcrumbJsonLd([
     { name: 'رصد', url: `${siteUrl}/` },
-    { name: 'آزمون ریسک پذیری', url: `${siteUrl}/risk-assessment` },
+    { name: 'تست ریسک پذیری', url: `${siteUrl}/risk-assessment` },
   ]),
   faqListJsonLd(riskSeoFaq),
 ]

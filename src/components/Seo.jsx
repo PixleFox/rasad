@@ -114,6 +114,22 @@ export default function Seo() {
       description: riskSeoPage.description,
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'IRR' },
     } : null)
+    setJsonLd('risk-webpage', riskPage ? {
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      name: 'تست ریسک پذیری سرمایه گذاری',
+      url: 'https://ra100.ir/risk-assessment',
+      description: riskSeoPage.description,
+      inLanguage: 'fa-IR',
+      dateModified: riskSeoPage.updatedAt,
+      breadcrumb: {
+        '@type': 'BreadcrumbList',
+        itemListElement: [
+          { '@type': 'ListItem', position: 1, name: 'رصد', item: 'https://ra100.ir/' },
+          { '@type': 'ListItem', position: 2, name: 'تست ریسک پذیری', item: 'https://ra100.ir/risk-assessment' },
+        ],
+      },
+    } : null)
     setJsonLd('organization', {
       '@context': 'https://schema.org',
       '@type': 'Organization',

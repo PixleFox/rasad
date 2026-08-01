@@ -42,16 +42,16 @@ function Intro({ onStart }) {
         <div className="mx-auto mb-5 grid h-16 w-16 place-items-center rounded-2xl border border-neon-green/30 bg-neon-green/10 text-neon-green shadow-[0_0_30px_rgba(0,255,157,0.18)]"><Sparkles size={30} /></div>
         <span className="text-xs text-neon-green" style={{ fontWeight: 800 }}>پیشنهاد اختصاصی رصد</span>
         <h1 className="mx-auto mt-3 max-w-3xl text-3xl leading-relaxed text-white sm:text-5xl sm:leading-relaxed" style={{ fontWeight: 900 }}>
-          تست ریسک پذیری و آزمون ریسک سنجی سرمایه‌گذاری
+          تست ریسک پذیری سرمایه گذاری؛ سنجش رایگان در ۱۲ سؤال
         </h1>
         <p className="mx-auto mt-4 max-w-2xl text-sm leading-7 text-text-muted sm:text-base">
-          با آزمون ریسک پذیری رصد، تیپ سرمایه‌گذاری خود را بشناسید و بر اساس داده‌های روز صندوق‌ها، پیشنهاد متناسب با سطح ریسک خود دریافت کنید.
+          میزان تحمل نوسان، استقلال تصمیم و انضباط رفتاری خود را بسنجید؛ سپس نتیجه را کنار افق زمانی و توان مالی پذیرش زیان تفسیر کنید.
         </p>
         <div className="mt-9 grid gap-px overflow-hidden rounded-lg border border-neon-cyan/10 bg-neon-cyan/10 text-right sm:grid-cols-3">
           {steps.map(({ icon: Icon, title, text }) => <div key={title} className="bg-space/95 p-5"><Icon size={21} className="mb-3 text-neon-cyan" /><h2 className="text-sm text-white" style={{ fontWeight: 900 }}>{title}</h2><p className="mt-2 text-xs leading-6 text-text-muted">{text}</p></div>)}
         </div>
         <button onClick={onStart} className="group mx-auto mt-8 flex h-12 items-center gap-3 rounded-lg bg-neon-green px-6 text-sm text-space shadow-[0_0_28px_rgba(0,255,157,0.25)] transition-all hover:-translate-y-0.5 hover:bg-white" style={{ fontWeight: 900 }}>
-          شروع تست ریسک سنجی<ArrowLeft size={18} className="transition-transform group-hover:-translate-x-1" />
+          شروع تست ریسک پذیری<ArrowLeft size={18} className="transition-transform group-hover:-translate-x-1" />
         </button>
         <p className="mt-4 text-[0.65rem] text-text-muted/70">نتیجه جنبه آموزشی دارد و جایگزین مشاوره مالی دارای مجوز نیست.</p>
       </div>
