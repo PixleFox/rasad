@@ -22,6 +22,21 @@ function escapeHtml(value = '') {
     .replaceAll("'", '&#039;')
 }
 
+function blogTableHtml(table) {
+  return `<div data-blog-table="${escapeHtml(table.caption)}" style="overflow-x:auto"><table><caption>${escapeHtml(table.caption)}</caption><thead><tr>${table.headers.map((header) => `<th scope="col">${escapeHtml(header)}</th>`).join('')}</tr></thead><tbody>${table.rows.map((row) => `<tr>${row.map((cell, index) => index === 0 ? `<th scope="row">${escapeHtml(cell)}</th>` : `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+}
+
+function blogChartHtml(chart) {
+  const maxValue = Math.max(...chart.items.map((item) => Math.abs(Number(item.value) || 0)), 1)
+  const rows = chart.items.map((item) => {
+    const value = Number(item.value) || 0
+    const width = Math.max(Math.abs(value) / maxValue * 100, value === 0 ? 0 : 2)
+    const color = value > 0 ? '#44e3a1' : value < 0 ? '#fb7185' : '#64748b'
+    return `<li data-chart-value="${escapeHtml(value)}" style="margin:0 0 12px"><span>${escapeHtml(item.label)}</span> <strong dir="ltr">${escapeHtml(item.display)}</strong><span aria-hidden="true" style="display:block;height:10px;margin-top:4px;background:#18202d;border-radius:999px;overflow:hidden"><i style="display:block;width:${width.toFixed(2)}%;height:100%;background:${color};border-radius:999px"></i></span></li>`
+  }).join('')
+  return `<figure data-blog-chart><figcaption>${escapeHtml(chart.caption)}</figcaption><ol>${rows}</ol></figure>`
+}
+
 function writePage(route, { title, description, canonical, type = 'website', keywords = [], jsonLd = [], body }) {
   const outputPath = path.join(dist, ...route.split('/').filter(Boolean), 'index.html')
   fs.mkdirSync(path.dirname(outputPath), { recursive: true })
@@ -209,6 +224,9 @@ function postBody(post) {
           <h2>${escapeHtml(section.heading)}</h2>
           ${section.body ? section.body.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('\n') : ''}
           ${section.list ? `<ul>${section.list.map((item) => `<li>${escapeHtml(item)}</li>`).join('\n')}</ul>` : ''}
+          ${section.table ? blogTableHtml(section.table) : ''}
+          ${section.chart ? blogChartHtml(section.chart) : ''}
+          ${section.note ? `<aside>${section.note.map((paragraph) => `<p>${escapeHtml(paragraph)}</p>`).join('\n')}</aside>` : ''}
         </section>
       `).join('\n')}
       <section>

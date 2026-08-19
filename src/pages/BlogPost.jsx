@@ -6,6 +6,32 @@ function formatDate(date) {
   return new Intl.DateTimeFormat('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(date))
 }
 
+function BarChart({ chart }) {
+  const maxValue = Math.max(...chart.items.map((item) => Math.abs(Number(item.value) || 0)), 1)
+
+  return (
+    <figure className="mt-5 rounded-2xl border border-white/10 bg-space/35 p-4 sm:p-5" aria-label={chart.caption}>
+      <figcaption className="mb-5 text-xs leading-6 text-text-muted" style={{ fontWeight: 600 }}>{chart.caption}</figcaption>
+      <div className="space-y-4">
+        {chart.items.map((item) => {
+          const value = Number(item.value) || 0
+          const width = `${Math.max(Math.abs(value) / maxValue * 100, value === 0 ? 0 : 2)}%`
+          const color = value > 0 ? 'bg-neon-green' : value < 0 ? 'bg-rose-400' : 'bg-white/30'
+          return (
+            <div key={`${item.label}-${item.display}`} className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2">
+              <span className="truncate text-xs text-text-primary sm:text-sm" title={item.label} style={{ fontWeight: 800 }}>{item.label}</span>
+              <span className={value >= 0 ? 'text-neon-green' : 'text-rose-300'} dir="ltr" style={{ fontWeight: 900 }}>{item.display}</span>
+              <div className="col-span-2 h-3 overflow-hidden rounded-full bg-white/[0.06]" aria-hidden="true">
+                <div className={`h-full rounded-full ${color}`} style={{ width }} />
+              </div>
+            </div>
+          )
+        })}
+      </div>
+    </figure>
+  )
+}
+
 export default function BlogPost() {
   const { slug } = useParams()
   const post = getBlogPost(slug)
@@ -53,6 +79,31 @@ export default function BlogPost() {
                       </li>
                     ))}
                   </ul>
+                )}
+                {section.table && (
+                  <div className="mt-5 overflow-x-auto rounded-2xl border border-white/10" dir="rtl">
+                    <table className="w-full border-collapse text-right text-sm" style={{ minWidth: section.table.minWidth || 640 }}>
+                      <caption className="caption-top px-4 py-3 text-right text-xs leading-6 text-text-muted" style={{ fontWeight: 600 }}>{section.table.caption}</caption>
+                      <thead className="bg-white/[0.06] text-text-primary">
+                        <tr>{section.table.headers.map((header) => <th key={header} className="whitespace-nowrap px-4 py-3" style={{ fontWeight: 900 }}>{header}</th>)}</tr>
+                      </thead>
+                      <tbody>
+                        {section.table.rows.map((row, rowIndex) => (
+                          <tr key={`${rowIndex}-${row[0]}`} className="border-t border-white/10 text-text-muted">
+                            {row.map((cell, cellIndex) => <td key={`${rowIndex}-${cellIndex}`} className="px-4 py-3 leading-7" style={{ fontWeight: cellIndex === 0 ? 800 : 600 }}>{cell}</td>)}
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                {section.chart && <BarChart chart={section.chart} />}
+                {section.note && (
+                  <div className="mt-5 rounded-2xl border border-amber-300/20 bg-amber-300/[0.06] p-4 sm:p-5">
+                    {section.note.map((paragraph) => (
+                      <p key={paragraph} className="mb-3 text-xs leading-7 text-text-muted last:mb-0 sm:text-sm" style={{ fontWeight: 600 }}>{paragraph}</p>
+                    ))}
+                  </div>
                 )}
               </section>
             ))}
