@@ -11,7 +11,28 @@ export const riskQuestions = [
   { title: 'اعتماد به نفس یا غرور؟', scenario: 'در یک سال ۳۰٪ سود کرده ای، در حالی که کل بازار ۲۰٪ رشد داشته است. موفقیت را به چه نسبت می دهی؟', dimension: 'discipline', options: ['نتیجه هوش و سواد مالی خودم بود؛ من بهتر از بقیه تحلیل می کنم.', 'هم به من مربوط است، هم بازار و کمی هم شانس.', 'بیشتر به خاطر رشد کل بازار بود و من روی موج سوار شدم.', 'دقیق نمی دانم؛ یک سال برای قضاوت درباره توانایی من کافی نیست.'] },
   { title: 'پشیمانی پیش بینی نشده', scenario: 'تصمیمی بر اساس اطلاعات همان زمان درست بوده، اما بعدا زیان کرده است. چقدر خودت را سرزنش می کنی؟', dimension: 'volatility', options: ['مدت ها خودم را سرزنش می کنم و آرزو می کنم زمان برگردد.', 'کمی ناراحتم، ولی می دانم در آن شرایط بهترین تصمیم را گرفتم.', 'ضرر بخشی از بازی است؛ تصمیم غلط نبود، شرایط عوض شد.', 'پشیمان نمی شوم؛ از هر نتیجه ای چیزی یاد می گیرم.'] },
   { title: 'رستوران جدید یا همیشگی؟', scenario: 'هر هفته به رستوران همیشگی می روی، اما این بار رستورانی تازه و ناشناخته با تعریف های زیاد باز شده است. چه می کنی؟', dimension: 'volatility', options: ['همان همیشگی را انتخاب می کنم؛ نمی خواهم شبم خراب شود.', 'دوست دارم امتحان کنم، ولی ترس پشیمانی رهایم نمی کند.', 'اول تجربه چند نفر را می پرسم و بعد تصمیم می گیرم.', 'بدون معطلی رستوران جدید را امتحان می کنم؛ تجربه تازه ارزشش را دارد.'] },
+  { title: 'افق زمانی سرمایه گذاری', scenario: 'چه زمانی احتمال دارد به بخش اصلی این پول نیاز پیدا کنید؟', dimension: 'capacity', kind: 'capacity', options: ['کمتر از یک سال دیگر', 'بین یک تا سه سال دیگر', 'بین سه تا پنج سال دیگر', 'بیش از پنج سال دیگر'] },
+  { title: 'نیاز به نقدشوندگی', scenario: 'اگر یک هزینه پیش بینی نشده ایجاد شود، چقدر به این سرمایه متکی هستید؟', dimension: 'capacity', kind: 'capacity', options: ['این پول تنها پشتوانه من است و باید فوراً قابل برداشت باشد.', 'ممکن است در یک سال آینده به بخش بزرگی از آن نیاز پیدا کنم.', 'ذخیره اضطراری جدا دارم، اما شاید به بخش کوچکی نیاز شود.', 'این سرمایه برای هدف بلندمدت است و ذخیره اضطراری جدا دارم.'] },
+  { title: 'منبع پول سرمایه گذاری', scenario: 'پولی که می خواهید سرمایه گذاری کنید، کدام وضعیت را دارد؟', dimension: 'capacity', kind: 'capacity', options: ['وام، بدهی یا پول لازم برای مخارج ضروری است.', 'پس انداز یک هدف نزدیک مثل مسکن یا درمان است.', 'بخشی از پس انداز است و هزینه های ضروری از محل دیگری تأمین می شود.', 'سرمایه مازاد است و نبود موقت آن زندگی روزمره را مختل نمی کند.'] },
+  { title: 'توان مالی تحمل زیان', scenario: 'اگر ارزش این سرمایه برای مدتی کاهش پیدا کند، کدام جمله به وضعیت مالی شما نزدیک تر است؟', dimension: 'capacity', kind: 'capacity', options: ['حتی کاهش کم، پرداخت هزینه های ضروری من را مختل می کند.', 'کاهش حدود ۵ درصد برایم فشار مالی جدی ایجاد می کند.', 'کاهش حدود ۱۵ درصد را بدون برهم خوردن برنامه اصلی تحمل می کنم.', 'برای افق بلندمدت، افت بیشتر هم مخارج و اهداف نزدیکم را مختل نمی کند.'] },
 ]
+
+const behavioralQuestions = riskQuestions.filter((question) => question.kind !== 'capacity')
+
+export const getBehaviorScore = (answers) => behavioralQuestions.reduce((sum, question) => {
+  const index = riskQuestions.indexOf(question)
+  return sum + (answers[index] || 0)
+}, 0)
+
+export const getCapacityProfile = (answers) => {
+  const values = riskQuestions
+    .map((question, index) => question.kind === 'capacity' ? answers[index] : null)
+    .filter(Boolean)
+  const score = values.reduce((sum, value) => sum + value, 0)
+  if (score <= 7) return { code: 'C1', title: 'ظرفیت مالی محدود', color: '#FACC15', text: 'توان مالی شما مرز محافظه کارانه تری از تمایل رفتاری تان می سازد؛ نقدشوندگی و پول مورد نیاز کوتاه مدت را در اولویت بگذارید.' }
+  if (score <= 12) return { code: 'C2', title: 'ظرفیت مالی متوسط', color: '#00D4FF', text: 'برای بخشی از سرمایه امکان پذیرش نوسان دارید، اما افق زمانی و ذخیره اضطراری باید حد ریسک را مشخص کنند.' }
+  return { code: 'C3', title: 'ظرفیت مالی بالا', color: '#00FF9D', text: 'افق زمانی و اتکای کمتر به این پول، ظرفیت پذیرش نوسان را بالاتر می برد؛ با این حال نتیجه به تنهایی مجوز افزایش ریسک نیست.' }
+}
 
 export const riskProfiles = [
   { min: 12, max: 16, code: 'T1', title: 'هراسان پشیمان', short: 'Regret-Averse Avoidant', color: '#60A5FA', description: 'ترس از پشیمانی گاهی تصمیم شما را متوقف می کند و گزینه امن را به انتخاب پیش فرض تبدیل می کند.', strength: 'احتیاط و محافظت از اصل سرمایه', watch: 'ترس از حسرت نباید به بی عملی در برابر تورم تبدیل شود.' },
@@ -30,7 +51,7 @@ export const getRiskProfile = (score) => riskProfiles.find((profile) => score >=
 
 export const getDimensions = (answers) => {
   const totals = { volatility: [], independence: [], discipline: [] }
-  riskQuestions.forEach((question, index) => { if (answers[index]) totals[question.dimension].push(answers[index]) })
+  riskQuestions.forEach((question, index) => { if (answers[index] && totals[question.dimension]) totals[question.dimension].push(answers[index]) })
   return Object.fromEntries(Object.entries(totals).map(([key, values]) => {
     const average = values.length ? values.reduce((sum, value) => sum + value, 0) / values.length : 1
     return [key, Math.round(((average - 1) / 3) * 100)]

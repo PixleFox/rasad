@@ -1,0 +1,458 @@
+{
+  "reviewedAt": "2026-11-06",
+  "profiles": [
+    {
+      "name": "موسسه صندوق بیمه اجتماعی روستائیان وعشایر",
+      "aliases": [
+        "صندوق بیمه اجتماعی کشاورزان روستاییان و عشایر"
+      ],
+      "contacts": [
+        {
+          "label": "راه تماس ثبت‌شده در شناسنامه اینماد",
+          "url": "https://irangaah.ir/websites/roostaa.ir",
+          "phone": "02184680000",
+          "email": "mali@roostaa.ir",
+          "address": "تهران، خیابان بهارشیراز، کوچه شاهرخ، پلاک ۱۷۰، طبقه اول",
+          "source": "شناسنامه عمومی اینماد"
+        }
+      ],
+      "people": [
+        {
+          "label": "مدیرعامل در گزارش مهر ۱۴۰۵",
+          "url": "https://www.magiran.com/article/4708498",
+          "name": "حامد قادرمرزی",
+          "role": "مدیرعامل در گزارش مهر ۱۴۰۵"
+        }
+      ]
+    },
+    {
+      "name": "بیمه آسیا",
+      "aliases": [],
+      "contacts": [
+        {
+          "label": "تماس سازمانی ثبت‌شده نزد فدراسیون بیمه",
+          "url": "https://ifti-sd.org/index.php/en/takaful-and-insurance-companies/286",
+          "phone": "02188900124",
+          "email": "info@bimehasia.ir",
+          "source": "فدراسیون بین‌المللی بیمه تکافل"
+        }
+      ],
+      "people": [
+        {
+          "label": "مدیر خزانه‌داری در خبر انتصاب",
+          "url": "https://tejaratgardan.ir/تکریم-معاون-فنی-بیمههای-اموال-و-انتص/",
+          "name": "فرزانه اسماعیلی جعفرزاده",
+          "role": "مدیر خزانه‌داری در خبر انتصاب"
+        },
+        {
+          "label": "مدیرعامل و نایب‌رئیس هیئت‌مدیره",
+          "url": "https://khabarfarsi.com/u/246258390",
+          "name": "مجتبی حیدری",
+          "role": "مدیرعامل و نایب‌رئیس هیئت‌مدیره"
+        }
+      ]
+    },
+    {
+      "name": "سرمایه آفرین میهن",
+      "aliases": [],
+      "contacts": [],
+      "people": [
+        {
+          "label": "مدیرعامل در معرفی همایش تیر ۱۴۰۵",
+          "url": "https://www.linkedin.com/company/irrea/",
+          "name": "میرسامان پیشوایی",
+          "role": "مدیرعامل در معرفی همایش تیر ۱۴۰۵"
+        }
+      ]
+    },
+    {
+      "name": "گروه توسعه مالی مهرآیندگان",
+      "aliases": [],
+      "contacts": [
+        {
+          "label": "دفتر مرکزی",
+          "url": "https://mehanfdg.ir/contact-us/",
+          "phone": "02188066197",
+          "email": "info@mehanfdg.ir",
+          "address": "تهران، میدان شیخ بهایی، ونک غربی، نبش بن‌بست خواجوی کرمانی، پلاک ۱۵۴",
+          "lastAttemptAt": "2026-11-06",
+          "checkedAt": "2026-11-06",
+          "status": "verified"
+        },
+        {
+          "label": "امور سهام",
+          "url": "https://mehanfdg.ir/contact-us/",
+          "phone": "02188067688",
+          "lastAttemptAt": "2026-11-06",
+          "checkedAt": "2026-11-06",
+          "status": "verified"
+        }
+      ],
+      "people": [
+        {
+          "label": "مدیرعامل در گزارش مجمع تیر ۱۴۰۵",
+          "url": "https://khabarfarsi.com/u/253300092",
+          "name": "محمدمهدی مؤمن‌زاده",
+          "role": "مدیرعامل در گزارش مجمع تیر ۱۴۰۵"
+        }
+      ]
+    },
+    {
+      "name": "سرمایه گذاری سپه",
+      "aliases": [],
+      "contacts": [
+        {
+          "label": "دفتر مرکزی",
+          "url": "https://irangaah.ir/business/services/tehran/sarmayeh-gozari-sepah-sahami-am",
+          "phone": "02188850544",
+          "email": "sic@sinco.ir",
+          "address": "تهران، خیابان آفریقا، بالاتر از پل میرداماد، کوچه آناهیتا، پلاک ۱۸",
+          "source": "شناسنامه عمومی شرکت"
+        }
+      ],
+      "people": []
+    },
+    {
+      "name": "ملی صنایع مس ایران",
+      "aliases": [],
+      "contacts": [
+        {
+          "label": "دفتر مرکزی",
+          "url": "https://fundai.ir/company/femely/profile",
+          "phone": "02188724410",
+          "email": "office@nicico.com",
+          "address": "تهران، خیابان ولیعصر، نرسیده به پارک ساعی، پلاک ۲۱۶۱",
+          "source": "شناسنامه نماد فملی"
+        },
+        {
+          "label": "دفتر امور سهام",
+          "url": "https://fundai.ir/company/femely/profile",
+          "address": "تهران، خیابان خالد اسلامبولی، خیابان ۱۱، پلاک ۲۲، طبقه اول",
+          "source": "شناسنامه نماد فملی"
+        }
+      ],
+      "people": [
+        {
+          "label": "مدیر مالی در شناسنامه نماد",
+          "url": "https://fundai.ir/company/femely/profile",
+          "name": "بهنام عبادی ابلی",
+          "role": "مدیر مالی در شناسنامه نماد"
+        }
+      ]
+    },
+    {
+      "name": "بیمه پارسیان",
+      "aliases": [],
+      "contacts": [
+        {
+          "label": "دفتر مرکزی",
+          "url": "https://www.linkedin.com/company/parsianinsurance/",
+          "phone": "0218259",
+          "address": "تهران، خیابان ولیعصر، بالاتر از بلوار میرداماد، خیابان قبادیان غربی، پلاک ۲۲",
+          "source": "صفحه رسمی بیمه پارسیان"
+        }
+      ],
+      "people": [
+        {
+          "label": "مدیرعامل و عضو هیئت‌مدیره",
+          "url": "https://www.linkedin.com/company/parsianinsurance/",
+          "name": "مجید بنویدی",
+          "role": "مدیرعامل و عضو هیئت‌مدیره"
+        }
+      ]
+    },
+    {
+      "name": "تامین آتیه سرمایه انسانی پاسارگاد",
+      "aliases": [
+        "تامین آتیه سرمایه انسانی گروه مالی پاسارگاد"
+      ],
+      "contacts": [
+        {
+          "label": "گزارش رسمی و معرفی شرکت تابعه",
+          "url": "https://csrrasaneh.ir/wp-content/uploads/2021/08/csr-1398-1.pdf",
+          "source": "گزارش بانک پاسارگاد، ۱۳۹۸"
+        }
+      ],
+      "people": []
+    },
+    {
+      "name": "سرمایه گذاری گروه توسعه ملی",
+      "aliases": [],
+      "contacts": [
+        {
+          "label": "دفتر مرکزی",
+          "url": "https://tmgic.ir/contact-us/",
+          "phone": "02185599000",
+          "email": "info@tmgic.ir",
+          "address": "تهران، میدان ونک، خیابان شهید خدامی، بعد از پل کردستان، پلاک ۸۹",
+          "lastAttemptAt": "2026-11-06",
+          "checkedAt": "2026-11-06",
+          "status": "verified"
+        }
+      ],
+      "people": [
+        {
+          "label": "معاون سرمایه‌گذاری",
+          "url": "https://tmgic.ir/executive-team/?tmgi_dep=%D9%85%D8%B9%D8%A7%D9%88%D9%86%D8%AA-%D8%B3%D8%B1%D9%85%D8%A7%DB%8C%D9%87-%DA%AF%D8%B0%D8%A7%D8%B1%DB%8C",
+          "phone": "02185599201",
+          "name": "سیاوش صمیمی",
+          "role": "معاون سرمایه‌گذاری",
+          "lastAttemptAt": "2026-11-06",
+          "checkedAt": "2026-11-06",
+          "status": "verified"
+        },
+        {
+          "label": "مدیر واگذاری و خروج",
+          "url": "https://tmgic.ir/executive-team/?tmgi_dep=%D9%85%D8%B9%D8%A7%D9%88%D9%86%D8%AA-%D8%B3%D8%B1%D9%85%D8%A7%DB%8C%D9%87-%DA%AF%D8%B0%D8%A7%D8%B1%DB%8C",
+          "phone": "02185599670",
+          "email": "khanlo@tmgic.ir",
+          "name": "پریسا محمدخانلو",
+          "role": "مدیر واگذاری و خروج",
+          "lastAttemptAt": "2026-11-06",
+          "checkedAt": "2026-11-06",
+          "status": "verified"
+        },
+        {
+          "label": "مدیر حوزه مدیرعامل",
+          "url": "https://tmgic.ir/executive-team/",
+          "phone": "02185599720",
+          "email": "asadi@tmgic.ir",
+          "name": "میلاد اسدی",
+          "role": "مدیر حوزه مدیرعامل",
+          "lastAttemptAt": "2026-11-06",
+          "checkedAt": "2026-11-06",
+          "status": "verified"
+        }
+      ]
+    },
+    {
+      "name": "گروه مالی صباتامین",
+      "aliases": [
+        "گروه مالی صبا تامین"
+      ],
+      "contacts": [
+        {
+          "label": "وب‌سایت و راه ارتباط سازمانی",
+          "url": "https://www.sabatamin.ir/"
+        }
+      ],
+      "people": [
+        {
+          "label": "سرپرست معاونت سرمایه‌گذاری در اطلاعیه انتصاب",
+          "url": "https://www.linkedin.com/company/sabatamin-investment/",
+          "name": "بردیا بختیاری",
+          "role": "سرپرست معاونت سرمایه‌گذاری در اطلاعیه انتصاب"
+        }
+      ]
+    },
+    {
+      "name": "گروه مدیریت سرمایه گذاری امید",
+      "aliases": [
+        "گروه .م .سرمایه گذاری امید"
+      ],
+      "contacts": [
+        {
+          "label": "دفتر مرکزی",
+          "url": "https://www.shakhesban.com/markets/bond/%D9%88%D8%A7%D9%85%DB%8C%D8%AF/specification",
+          "phone": "02126207066",
+          "address": "تهران، بلوار نلسون ماندلا، خیابان شهید طاهری، نبش ایثار ۳، پلاک ۲",
+          "source": "شناسنامه نماد وامید"
+        }
+      ],
+      "people": []
+    },
+    {
+      "name": "گروه مالی پیشگامان کارآمد",
+      "aliases": [],
+      "contacts": [
+        {
+          "label": "دفتر گروه مالی",
+          "url": "https://karamad.com/",
+          "phone": "02141683",
+          "email": "info@karamad.com",
+          "address": "تهران، خیابان نلسون ماندلا، خیابان پدیدار، پلاک ۵۴",
+          "lastAttemptAt": "2026-11-06",
+          "checkedAt": "2026-11-06",
+          "status": "verified"
+        }
+      ],
+      "people": [
+        {
+          "label": "قائم‌مقام مدیرعامل گروه در گزارش شرکت",
+          "url": "https://www.linkedin.com/company/karamad/",
+          "name": "علی جبل‌عاملی",
+          "role": "قائم‌مقام مدیرعامل گروه در گزارش شرکت"
+        }
+      ]
+    },
+    {
+      "name": "کارگزاری کارآمد",
+      "aliases": [],
+      "contacts": [
+        {
+          "label": "پشتیبانی گروه مالی کارآمد",
+          "url": "https://karamad.com/",
+          "phone": "02142683",
+          "lastAttemptAt": "2026-11-06",
+          "checkedAt": "2026-11-06",
+          "status": "verified"
+        }
+      ],
+      "people": [
+        {
+          "label": "مدیرعامل کارگزاری در معرفی گروه",
+          "url": "https://karamad.com/",
+          "name": "امین سهل‌البیع",
+          "role": "مدیرعامل کارگزاری در معرفی گروه",
+          "lastAttemptAt": "2026-11-06",
+          "checkedAt": "2026-11-06",
+          "status": "verified"
+        }
+      ]
+    },
+    {
+      "name": "بیمه ما",
+      "aliases": [],
+      "contacts": [
+        {
+          "label": "دفتر مرکزی",
+          "url": "https://english.shakhesban.com/markets/stock/%D9%85%D8%A7/specification",
+          "phone": "0218690",
+          "email": "info@bimehma.com",
+          "address": "تهران، میدان ونک، خیابان ونک، پلاک ۹",
+          "source": "شناسنامه نماد ما"
+        }
+      ],
+      "people": [
+        {
+          "label": "مدیر مالی در شناسنامه شرکت",
+          "url": "https://www.bankbourse.ir/listofaudit/%D8%B4%D8%B1%DA%A9%D8%AA-%D9%87%D8%A7%DB%8C-%D8%A8%D9%88%D8%B1%D8%B3%DB%8C/AuditBank/bimehma-1044.html",
+          "name": "مهری ضیاء خدادادیان",
+          "role": "مدیر مالی در شناسنامه شرکت"
+        },
+        {
+          "label": "مدیرعامل و نایب‌رئیس هیئت‌مدیره در شناسنامه شرکت",
+          "url": "https://www.bankbourse.ir/listofaudit/%D8%B4%D8%B1%DA%A9%D8%AA-%D9%87%D8%A7%DB%8C-%D8%A8%D9%88%D8%B1%D8%B3%DB%8C/AuditBank/bimehma-1044.html",
+          "name": "ابراهیم کاردگر",
+          "role": "مدیرعامل و نایب‌رئیس هیئت‌مدیره در شناسنامه شرکت"
+        }
+      ]
+    },
+    {
+      "name": "نفت سپاهان",
+      "aliases": [],
+      "contacts": [
+        {
+          "label": "شعبه مرکزی تهران",
+          "url": "https://sepahanoil.com/fa/contact",
+          "phone": "0218347",
+          "email": "info@sepahanoil.com",
+          "address": "تهران، خیابان احمد قصیر، خیابان احمدیان، پلاک ۱",
+          "lastAttemptAt": "2026-11-06",
+          "checkedAt": "2026-11-06",
+          "status": "verified"
+        },
+        {
+          "label": "خط دوم دفتر تهران",
+          "url": "https://sepahanoil.com/fa/contact",
+          "phone": "02142341100",
+          "lastAttemptAt": "2026-11-06",
+          "checkedAt": "2026-11-06",
+          "status": "verified"
+        }
+      ],
+      "people": [
+        {
+          "label": "رئیس هیئت‌مدیره در خبر تغییر ترکیب",
+          "url": "https://mizeenergy.ir/تغییرات-مدیریتی-در-شسپا؛-علی-کرامتی/",
+          "name": "علی کرامتی",
+          "role": "رئیس هیئت‌مدیره در خبر تغییر ترکیب"
+        }
+      ]
+    },
+    {
+      "name": "تامین سرمایه بانک ملت",
+      "aliases": [],
+      "contacts": [
+        {
+          "label": "دفتر مرکزی",
+          "url": "https://mellatib.ir/",
+          "phone": "02141461000",
+          "address": "تهران، خیابان وزرا، خیابان بهمن کشاورز (هفتم)، پلاک ۶",
+          "lastAttemptAt": "2026-11-06",
+          "checkedAt": "2026-11-06",
+          "status": "verified"
+        }
+      ],
+      "people": [
+        {
+          "label": "مدیرعامل در شناسنامه نماد",
+          "url": "https://www.shakhesban.com/markets/stock/%D8%AA%D9%85%D9%84%D8%AA/specification",
+          "name": "افشار سرکانیان",
+          "role": "مدیرعامل در شناسنامه نماد"
+        }
+      ]
+    },
+    {
+      "name": "گروه صنعتی گلرنگ",
+      "aliases": [],
+      "contacts": [
+        {
+          "label": "دفتر گروه",
+          "url": "https://golrang.com/",
+          "phone": "02142661000",
+          "lastAttemptAt": "2026-11-06",
+          "checkedAt": "2026-11-06",
+          "status": "verified"
+        }
+      ],
+      "people": []
+    },
+    {
+      "name": "سرمایه گذاری غدیر",
+      "aliases": [],
+      "contacts": [
+        {
+          "label": "شماره دفتر در شناسنامه شرکت",
+          "url": "https://bankbourse.ir/listofaudit/%D8%B4%D8%B1%DA%A9%D8%AA-%D9%87%D8%A7%DB%8C-%D8%A8%D9%88%D8%B1%D8%B3%DB%8C/AuditBank/vghadir-1489.html",
+          "phone": "02188787163",
+          "source": "شناسنامه نماد وغدیر"
+        }
+      ],
+      "people": [
+        {
+          "label": "معاونت امور شرکت‌ها و مجامع در شناسنامه شرکت",
+          "url": "https://bankbourse.ir/listofaudit/%D8%B4%D8%B1%DA%A9%D8%AA-%D9%87%D8%A7%DB%8C-%D8%A8%D9%88%D8%B1%D8%B3%DB%8C/AuditBank/vghadir-1489.html",
+          "name": "معبود عباس‌زاده",
+          "role": "معاونت امور شرکت‌ها و مجامع در شناسنامه شرکت"
+        }
+      ]
+    },
+    {
+      "name": "بیمه مرکزی جمهوری اسلامی ایران",
+      "aliases": [],
+      "contacts": [
+        {
+          "label": "ایمیل سازمانی ثبت‌شده در فدراسیون بیمه",
+          "url": "https://www.ifti-sd.org/ar/takaful-and-insurance-companies/288",
+          "email": "AI@centinsur.ir",
+          "source": "فدراسیون بین‌المللی بیمه تکافل"
+        }
+      ],
+      "people": []
+    },
+    {
+      "name": "گروه مدیریت نیروگاهی ایرانیان مپنا",
+      "aliases": [],
+      "contacts": [],
+      "people": [
+        {
+          "label": "مدیرعامل درج‌شده در شناسنامه نماد",
+          "url": "https://www.shakhesban.com/markets/fund/%D9%88%D9%85%D9%BE%D9%86%D8%A7/specification",
+          "name": "محسن امیری",
+          "role": "مدیرعامل درج‌شده در شناسنامه نماد"
+        }
+      ]
+    }
+  ]
+}

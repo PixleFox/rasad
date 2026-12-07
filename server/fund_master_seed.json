@@ -1,0 +1,673 @@
+{
+  "version": "2026-11-12.1",
+  "funds": [
+    {
+      "name": "آبی هامون ایرانیان",
+      "symbol": "آبی",
+      "insCode": "29833953891226346",
+      "manager": "سبدگردان هامون ایرانیان"
+    },
+    {
+      "name": "صندوق سرمایه گذاری کالایی نقراتی",
+      "symbol": "نقراتی",
+      "manager": "سبدگردان آرمان آتی",
+      "insCode": "63283084239560679",
+      "fundType": 5,
+      "typeOfInvest": "Negotiable",
+      "initiationDate": "2026-10-04",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی آلکان",
+      "symbol": "آلکان",
+      "manager": null,
+      "insCode": "10535841469368706",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی پتروپاداش",
+      "symbol": "پتروپاداش",
+      "manager": null,
+      "insCode": "10712607014123911",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی چاشنی",
+      "symbol": "چاشنی",
+      "manager": "سبد گردان ویستا",
+      "insCode": "11731629977819447",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی چتر",
+      "symbol": "چتر",
+      "manager": "سبدگردان توسعه فیروزه",
+      "insCode": "118005828419984",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی ولتاژ",
+      "symbol": "ولتاژ",
+      "manager": null,
+      "insCode": "12656026382252667",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی فلزا",
+      "symbol": "فلزا",
+      "manager": "سبد گردان پاداش سرمایه",
+      "insCode": "12840158707161274",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی نفتوداریوش",
+      "symbol": "نفتوداریوش",
+      "manager": "سبدگردان داریوش",
+      "insCode": "15437111449299444",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی پتروآبان",
+      "symbol": "پتروآبان",
+      "manager": null,
+      "insCode": "18757639286384873",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی پتروداریوش",
+      "symbol": "پتروداریوش",
+      "manager": null,
+      "insCode": "2019449432639594",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی مزه",
+      "symbol": "مزه",
+      "manager": null,
+      "insCode": "20789606562681728",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی اتوکار",
+      "symbol": "اتوکار",
+      "manager": "سبدگردان کارآمد",
+      "insCode": "21731820344041381",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی استیل",
+      "symbol": "استیل",
+      "manager": null,
+      "insCode": "24907784641855842",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی بانکو",
+      "symbol": "بانکو",
+      "manager": null,
+      "insCode": "25163849522701102",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی تخت گاز",
+      "symbol": "تخت گاز",
+      "manager": null,
+      "insCode": "30507739597192201",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی پتروصبا",
+      "symbol": "پتروصبا",
+      "manager": null,
+      "insCode": "30762816122316539",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی طعام",
+      "symbol": "طعام",
+      "manager": "سبدگردان بازده",
+      "insCode": "31230051169165044",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی فرا الگوریتم",
+      "symbol": "فرا الگوریتم",
+      "manager": null,
+      "insCode": "31389079379596565",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی فارمانی",
+      "symbol": "فارمانی",
+      "manager": null,
+      "insCode": "31787507070992420",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی دارونو",
+      "symbol": "دارونو",
+      "manager": "سبدگردان مفید",
+      "insCode": "34074071043606558",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی مسگون",
+      "symbol": "مسگون",
+      "manager": "سبدگردان توسعه فیروزه",
+      "insCode": "36255121262639515",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی بانکا",
+      "symbol": "بانکا",
+      "manager": "سبدگردان آگاه",
+      "insCode": "37120336886630649",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی پتروآگاه",
+      "symbol": "پتروآگاه",
+      "manager": null,
+      "insCode": "37828981835497620",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی سورنافود",
+      "symbol": "سورنافود",
+      "manager": "سبد گردان سورنا",
+      "insCode": "40126421241992147",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی اکتان",
+      "symbol": "اکتان",
+      "manager": "سبدگردان مفید",
+      "insCode": "40374861063260484",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی فارما کیان",
+      "symbol": "فارما کیان",
+      "manager": null,
+      "insCode": "40422084765096890",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی سمان",
+      "symbol": "سمان",
+      "manager": null,
+      "insCode": "40473515538481093",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی تراست",
+      "symbol": "تراست",
+      "manager": "سبدگردان پیشرفت و توسعه صبا",
+      "insCode": "4142914008323611",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی پتروفارس",
+      "symbol": "پتروفارس",
+      "manager": null,
+      "insCode": "41549354947422432",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی بهین رو",
+      "symbol": "بهین رو",
+      "manager": null,
+      "insCode": "42799209630949274",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی آذرین",
+      "symbol": "آذرین",
+      "manager": null,
+      "insCode": "43358402418932595",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی فلزفارابی",
+      "symbol": "فلزفارابی",
+      "manager": null,
+      "insCode": "43664630566988630",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی سیمانا",
+      "symbol": "سیمانا",
+      "manager": null,
+      "insCode": "46918165794045813",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی ناوگان",
+      "symbol": "ناوگان",
+      "manager": null,
+      "insCode": "51539000543410496",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی آلیاژ",
+      "symbol": "آلیاژ",
+      "manager": "سبدگردان آگاه",
+      "insCode": "52497713622747990",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی رویین",
+      "symbol": "رویین",
+      "manager": null,
+      "insCode": "53059909885484371",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی نیروانا",
+      "symbol": "نیروانا",
+      "manager": null,
+      "insCode": "54362614710319812",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی نمک",
+      "symbol": "نمک",
+      "manager": "سبدگردان توسعه فیروزه",
+      "insCode": "59345957997866018",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی معدن",
+      "symbol": "معدن",
+      "manager": "سبدگردان مفید",
+      "insCode": "59641261891847088",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی دلتا",
+      "symbol": "دلتا",
+      "manager": null,
+      "insCode": "60410592153141114",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc",
+      "regNo": "11316",
+      "aliases": [
+        "fipiran:reg:11316"
+      ]
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی بازبیمه",
+      "symbol": "بازبیمه",
+      "manager": null,
+      "insCode": "61483657213051835",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی سیمانو",
+      "symbol": "سیمانو",
+      "manager": "سبدگردان مفید",
+      "insCode": "62069100905581368",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی دارا یکم",
+      "symbol": "دارا یکم",
+      "manager": null,
+      "insCode": "62235397452612911",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی بانکیا",
+      "symbol": "بانکیا",
+      "manager": null,
+      "insCode": "62478276461613732",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی امگا",
+      "symbol": "امگا",
+      "manager": "سبد گردان سورنا",
+      "insCode": "62945240926992257",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی اتوآگاه",
+      "symbol": "اتوآگاه",
+      "manager": "سبدگردان آگاه",
+      "insCode": "6328167131743522",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی بانکدار",
+      "symbol": "بانکدار",
+      "manager": null,
+      "insCode": "63507121552152989",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی بنکر",
+      "symbol": "بنکر",
+      "manager": "سبدگردان اندیشه صبا",
+      "insCode": "65736765815044639",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی پتروسورین",
+      "symbol": "پتروسورین",
+      "manager": null,
+      "insCode": "65852697063347955",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی سیمانیا",
+      "symbol": "سیمانیا",
+      "manager": null,
+      "insCode": "66219723709595228",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی خودران",
+      "symbol": "خودران",
+      "manager": "سبدگردان مفید",
+      "insCode": "67261627618765635",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی پالایش",
+      "symbol": "پالایش",
+      "manager": null,
+      "insCode": "67675656072510693",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی متال",
+      "symbol": "متال",
+      "manager": null,
+      "insCode": "70515583859928047",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی پولاد",
+      "symbol": "پولاد",
+      "manager": null,
+      "insCode": "71051000490303906",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی اتوداریوش",
+      "symbol": "اتوداریوش",
+      "manager": "سبدگردان داریوش",
+      "insCode": "71779402170497603",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی پناه",
+      "symbol": "پناه",
+      "manager": null,
+      "insCode": "7303159018400817",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی لذیذ",
+      "symbol": "لذیذ",
+      "manager": null,
+      "insCode": "7376158544119907",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی پتروما",
+      "symbol": "پتروما",
+      "manager": null,
+      "insCode": "7670135462634715",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی نبات",
+      "symbol": "نبات",
+      "manager": null,
+      "insCode": "7854238750997270",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی بنکوداریوش",
+      "symbol": "بنکوداریوش",
+      "manager": "سبدگردان داریوش",
+      "insCode": "8456220681927384",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "صندوق سرمایه گذاری بخشی رسانا",
+      "symbol": "رسانا",
+      "manager": null,
+      "insCode": "8961366473557410",
+      "fundType": 21,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "کالای آشنای یک",
+      "symbol": "سیگلو",
+      "manager": "آشنا",
+      "insCode": "10098482000925815",
+      "fundType": 5,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "بازده نقره نوا",
+      "symbol": "سیلور",
+      "manager": "بازده",
+      "insCode": "18156575395080321",
+      "fundType": 5,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "نقره سیمین هوبر",
+      "symbol": "سیمین",
+      "manager": "هامرز",
+      "insCode": "33761569293467411",
+      "fundType": 5,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "کالای کهکشان فیروزه یک",
+      "symbol": "نقرابی",
+      "manager": "توسعه فیروزه",
+      "insCode": "8620139816622134",
+      "fundType": 5,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "کالای کهربا یک",
+      "symbol": "نقران",
+      "manager": "کاریزما",
+      "insCode": "41483334879559487",
+      "fundType": 5,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "کالای پارسیان یک",
+      "symbol": "نقرسا",
+      "manager": "لوتوس پارسیان",
+      "insCode": "47717365931256099",
+      "fundType": 5,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "کالای تابان تمدن یک",
+      "symbol": "نقرفام",
+      "manager": "تمدن",
+      "insCode": "30714541738317499",
+      "fundType": 5,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "کالای نوویرا یک",
+      "symbol": "نقرین",
+      "manager": "نوویرا",
+      "insCode": "12590355983583239",
+      "fundType": 5,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "کالای دیبای معیار یک",
+      "symbol": "سیان",
+      "manager": "معیار",
+      "insCode": "31765923007618205",
+      "fundType": 5,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "کالای پاداش یک",
+      "symbol": "سیلوا",
+      "manager": "پاداش",
+      "insCode": "7887331100268907",
+      "fundType": 5,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "کالای ترنج یک",
+      "symbol": "یاس",
+      "manager": "ترنج",
+      "insCode": "16240668736729756",
+      "fundType": 5,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    },
+    {
+      "name": "کالای کارآمد یک",
+      "symbol": "نقرآمد",
+      "manager": "کارآمد",
+      "insCode": "41941748231072053",
+      "fundType": 5,
+      "typeOfInvest": "Negotiable",
+      "identitySource": "manual+tsetmc"
+    }
+  ]
+}

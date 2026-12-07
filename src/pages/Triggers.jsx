@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { AlertTriangle, CheckCircle2, Clock3, Radio, RefreshCw, WifiOff } from 'lucide-react'
 import { fetchFundCompare, fetchRangeReturns, faNum, monthsBeforeISO, todayISO } from '../lib/fipiran'
+import { fetchTsetmcLiveBatch } from '../lib/tsetmcBatch'
+import { isFundMarketOpen } from '../lib/marketHours'
 
-const TSETMC = '/tsetmc'
+const TSETMC = '/api/tsetmc'
 const REFRESH_SECONDS = 20
 const AVG_DAYS = 20
 const HISTORY_DAYS = 40
@@ -126,14 +128,10 @@ async function mapLimit(items, limit, mapper) {
   return out
 }
 
-async function fetchFundMarket(fund) {
+function fetchFundMarket(fund, payload) {
   try {
-    const [clientPayload, pricePayload] = await Promise.all([
-      tse(`ClientType/GetClientType/${fund.insCode}/1/0`, { timeout: 7000 }),
-      tse(`ClosingPrice/GetClosingPriceInfo/${fund.insCode}`, { timeout: 7000 }),
-    ])
-    const client = clientPayload.clientType
-    const price = pricePayload.closingPriceInfo
+    const client = payload?.clientType
+    const price = payload?.closingPriceInfo
     if (!client || !price) return null
 
     const livePrice = Number(price.pClosing) || Number(price.pDrCotVal) || Number(fund.navRet) || 0
@@ -255,9 +253,11 @@ export default function Triggers() {
     setLiveError('')
     try {
       const aggregates = {}
+      const allFunds = PRODUCTS.flatMap((product) => fundsByProduct.current[product.id] || [])
+      const batch = await fetchTsetmcLiveBatch(allFunds.map((fund) => fund.insCode))
       await Promise.all(PRODUCTS.map(async (product) => {
         const funds = fundsByProduct.current[product.id] || []
-        const markets = await mapLimit(funds, CONCURRENCY, fetchFundMarket)
+        const markets = funds.map((fund) => fetchFundMarket(fund, batch[fund.insCode]))
         aggregates[product.id] = aggregateMarkets(markets)
       }))
       if (!mounted.current) return
@@ -331,7 +331,7 @@ export default function Triggers() {
     const timer = setInterval(() => {
       setNow(new Date())
       setCountdown((value) => {
-        if (phase !== 'ready') return value
+        if (phase !== 'ready' || document.visibilityState !== 'visible' || !isFundMarketOpen()) return value
         if (value <= 1) {
           refreshLive()
           return REFRESH_SECONDS

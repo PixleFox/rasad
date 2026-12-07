@@ -1,0 +1,2 @@
+# Server time is UTC. Update each evening at 20:30 Tehran time.
+0 17 * * * root /usr/bin/flock -n /var/lib/rasad/fund-holders.lock /usr/bin/python3 /opt/rasad/update_fund_holders.py --db /var/lib/rasad/fund-holders.sqlite --output /var/www/html/fund-holders-data --days 5 >> /var/log/rasad-fund-holders.log 2>&1

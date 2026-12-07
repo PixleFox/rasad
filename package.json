@@ -5,7 +5,7 @@
   "main": "index.js",
   "scripts": {
     "dev": "vite",
-    "build": "vite build && node scripts/prerender-blog.mjs",
+    "build": "node scripts/publish-declared-rate-data.mjs && vite build && node scripts/prerender-blog.mjs && node scripts/inject-blog-tables.mjs",
     "preview": "vite preview"
   },
   "keywords": [],

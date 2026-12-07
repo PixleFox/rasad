@@ -8,7 +8,7 @@ export default defineConfig({
     strictPort: false,
     proxy: {
       '/api': {
-        target: 'http://127.0.0.1:8787',
+        target: process.env.RASAD_API_TARGET || 'http://127.0.0.1:8787',
         changeOrigin: true,
       },
       '/tsetmc': {

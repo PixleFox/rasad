@@ -7,17 +7,19 @@ import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from datetime import date, timedelta, datetime, timezone
 
-BASE = 'https://www.fipiran.com/services/fund/fundcompare?date='
+BASE = 'https://www.fipiran.com/services/fund/fundcompare/'
 CACHE_PATH = os.getenv('TRIGGER_BASELINE_PATH', '/var/lib/rasad/trigger_baseline.json')
 TYPES = (4, 5, 6, 7, 21)
 SSL_CONTEXT = ssl._create_unverified_context()
 
 
 def fetch_day(day):
-    request = urllib.request.Request(BASE + day.isoformat(), headers={
+    body = json.dumps({'data': {'date': day.isoformat()}}).encode()
+    request = urllib.request.Request(BASE, data=body, headers={
         'User-Agent': 'Mozilla/5.0 (Rasad data service)',
         'Accept': 'application/json',
-    })
+        'Content-Type': 'application/json',
+    }, method='POST')
     try:
         with urllib.request.urlopen(request, timeout=25, context=SSL_CONTEXT) as response:
             payload = json.load(response)

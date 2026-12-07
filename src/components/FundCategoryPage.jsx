@@ -4,9 +4,12 @@ import FundsPageLayout from './FundsPageLayout'
 import FundsTable from './FundsTable'
 import { otherFundsColumns } from './fundColumns'
 import { useRangeFunds } from '../hooks/useRangeFunds'
-import { enrichFunds, faNum } from '../lib/fipiran'
+import { cleanFundDisplayName, enrichFunds, faNum, fundIdentityKey } from '../lib/fipiran'
 import FundSummary from './FundSummary'
 import { useMarketBubbles } from '../hooks/useMarketBubbles'
+import { calculateClassicLeverageRatio } from '../lib/leveraged'
+
+const EMPTY_LIST = Object.freeze([])
 
 const isoToTseDate = (iso) => Number(String(iso || '').replaceAll('-', ''))
 const tseDateToISO = (date) => {
@@ -20,8 +23,11 @@ const normalizeSymbol = (value) => String(value || '')
   .replace(/\s+/g, ' ')
   .trim()
 
-const cleanSupplementalName = (value) => normalizeSymbol(value)
-  .replace(/\s*(?:[-–—]\s*)?(?:\d+|[۰-۹]+|[٠-٩]+|یک|يک|اول|دوم|سوم|چهارم|پنجم|ششم)\s*$/g, '')
+const humanizeTsetmcName = (value) => normalizeSymbol(value)
+  .replace(/^ص\.?\s*س\.?\s*/, 'صندوق سرمایه گذاری ')
+  .replace(/^صندوق\s+س\.?\s*/, 'صندوق سرمایه گذاری ')
+  .replace(/درآمدثابت/g, 'درآمد ثابت')
+  .replace(/\s*-\s*(?:ثابت|سهام|م|د|ب)\s*$/g, '')
   .trim()
 
 function nearestDailyPrice(dailyList, iso) {
@@ -33,9 +39,9 @@ function nearestDailyPrice(dailyList, iso) {
 
 async function fetchSupplementalMetric(fund, startISO, endISO) {
   const [infoRes, etfRes, dailyRes] = await Promise.all([
-    fetch(`/tsetmc/Instrument/GetInstrumentInfo/${fund.insCode}`),
-    fetch(`/tsetmc/Fund/GetETFByInsCode/${fund.insCode}`),
-    fetch(`/tsetmc/ClosingPrice/GetClosingPriceDailyList/${fund.insCode}/400`),
+    fetch(`/api/tsetmc/Instrument/GetInstrumentInfo/${fund.insCode}`),
+    fetch(`/api/tsetmc/Fund/GetETFByInsCode/${fund.insCode}`),
+    fetch(`/api/tsetmc/ClosingPrice/GetClosingPriceDailyList/${fund.insCode}/400`),
   ])
   const [info, etf, daily] = await Promise.all([infoRes.json(), etfRes.json(), dailyRes.json()])
   const units = Number(info?.instrumentInfo?.etfIssuedUnit) || Number(info?.instrumentInfo?.zTitad) || 0
@@ -46,6 +52,8 @@ async function fetchSupplementalMetric(fund, startISO, endISO) {
   const startPrice = Number(startRow?.pDrCotVal)
   const endPrice = Number(endRow?.pDrCotVal)
   return {
+    name: humanizeTsetmcName(info?.instrumentInfo?.lVal30) || null,
+    symbol: normalizeSymbol(info?.instrumentInfo?.lVal18AFC) || null,
     sizeRial: units > 0 && nav > 0 ? units * nav : 0,
     navRet: nav,
     rangeReturn: startPrice > 0 && endPrice > 0 ? (endPrice / startPrice - 1) * 100 : null,
@@ -55,11 +63,11 @@ async function fetchSupplementalMetric(fund, startISO, endISO) {
 }
 
 function buildSupplementalFund(item, typeId, metrics = {}) {
-  return {
+  const fund = {
     ...item,
-    name: cleanSupplementalName(item.name),
+    name: cleanFundDisplayName(metrics.name || item.name, { ...item, type: typeId }),
+    symbol: metrics.symbol || item.symbol,
     regNo: item.regNo || `tsetmc-${item.insCode}`,
-    id: item.regNo || `tsetmc-${item.insCode}`,
     type: typeId,
     isCharity: false,
     isETF: true,
@@ -82,6 +90,11 @@ function buildSupplementalFund(item, typeId, metrics = {}) {
     website: null,
     dataDate: null,
   }
+  return {
+    ...fund,
+    id: fundIdentityKey(fund) || fund.regNo,
+    fundKey: fundIdentityKey(fund) || fund.regNo,
+  }
 }
 
 export default function FundCategoryPage({
@@ -94,44 +107,52 @@ export default function FundCategoryPage({
   subtitle,
   floatAsset,
   footnote,
-  excludeColumns = [],
+  excludeColumns = EMPTY_LIST,
   splitByTradingType = false,
-  supplementalFunds = [],
+  supplementalFunds = EMPTY_LIST,
   includeLeveragedRatio = false,
-  groupTabs = [],
+  groupTabs = EMPTY_LIST,
   getRowGroup = null,
   patchRow = null,
+  topContent = null,
 }) {
-  const { funds, startDate, endDate, loading, error, startISO, endISO, setStartISO, setEndISO } = useRangeFunds()
+  const { funds, startDate, endDate, coverage, loading, error, rangePending, startISO, endISO, setStartISO, setEndISO } = useRangeFunds({ storedOnly: true, fundType: typeId })
   const [tab, setTab] = useState('etf')
   const [groupTab, setGroupTab] = useState('all')
-  const [supplementalMetrics, setSupplementalMetrics] = useState({})
   const [leveragedRatios, setLeveragedRatios] = useState({})
 
-  const leveragedRegNos = useMemo(
+  const leveragedFunds = useMemo(
     () => includeLeveragedRatio
-      ? funds.filter((fund) => fund.type === typeId && !fund.isCharity && fund.regNo).map((fund) => String(fund.regNo)).sort()
+      ? funds
+          .filter((fund) => fund.type === typeId && !fund.isCharity && fund.insCode && Number(fund.sizeRial) > 0)
+          .map((fund) => ({ insCode: String(fund.insCode), totalNetAsset: Number(fund.sizeRial) }))
+          .sort((a, b) => a.insCode.localeCompare(b.insCode))
       : [],
     [funds, typeId, includeLeveragedRatio]
   )
+  const leveragedFundsKey = leveragedFunds.map((fund) => `${fund.insCode}:${fund.totalNetAsset}`).join('|')
 
   useEffect(() => {
-    if (!includeLeveragedRatio || !leveragedRegNos.length) {
+    if (!includeLeveragedRatio || !leveragedFunds.length) {
       setLeveragedRatios({})
       return undefined
     }
     let cancelled = false
-    Promise.all(leveragedRegNos.map(async (regNo) => {
+    Promise.all(leveragedFunds.map(async ({ insCode, totalNetAsset }) => {
       try {
-        const response = await fetch(`/fipiran/fund/getfund?regno=${encodeURIComponent(regNo)}`)
-        if (!response.ok) return [regNo, null]
-        const data = await response.json()
-        const item = data.item || data
-        const base = Number(item?.baseUnitsTotalNetAssetValue)
-        const superValue = Number(item?.superUnitsTotalNetAssetValue)
-        return [regNo, base > 0 && superValue > 0 ? 1 + (superValue / base) : null]
+        const [infoResponse, etfResponse] = await Promise.all([
+          fetch(`/api/tsetmc/Instrument/GetInstrumentInfo/${insCode}`),
+          fetch(`/api/tsetmc/Fund/GetETFByInsCode/${insCode}`),
+        ])
+        if (!infoResponse.ok || !etfResponse.ok) return [insCode, null]
+        const [infoData, etfData] = await Promise.all([infoResponse.json(), etfResponse.json()])
+        return [insCode, calculateClassicLeverageRatio({
+          totalNetAsset,
+          issuedUnits: infoData?.instrumentInfo?.etfIssuedUnit,
+          premiumNav: etfData?.etf?.pRedTran,
+        })]
       } catch {
-        return [regNo, null]
+        return [insCode, null]
       }
     })).then((entries) => {
       if (!cancelled) setLeveragedRatios(Object.fromEntries(entries.filter(([, value]) => Number.isFinite(value))))
@@ -139,51 +160,31 @@ export default function FundCategoryPage({
     return () => {
       cancelled = true
     }
-  }, [includeLeveragedRatio, leveragedRegNos.join('|')])
-
-  useEffect(() => {
-    if (!supplementalFunds.length) {
-      setSupplementalMetrics({})
-      return undefined
-    }
-    let cancelled = false
-    Promise.all(supplementalFunds.map(async (fund) => {
-      try {
-        return [fund.insCode, await fetchSupplementalMetric(fund, startISO, endISO)]
-      } catch {
-        return [fund.insCode, null]
-      }
-    })).then((entries) => {
-      if (!cancelled) setSupplementalMetrics(Object.fromEntries(entries.filter(([, value]) => value)))
-    })
-    return () => {
-      cancelled = true
-    }
-  }, [supplementalFunds, startISO, endISO])
+  }, [includeLeveragedRatio, leveragedFundsKey])
 
   const allRows = useMemo(() => {
     const baseRows = funds.filter((f) => f.type === typeId && !f.isCharity)
     const patchedBaseRows = typeof patchRow === 'function'
       ? baseRows.map((fund) => patchRow(fund))
       : baseRows
-    const seen = new Set(baseRows.flatMap((fund) => [fund.insCode, normalizeSymbol(fund.symbol)]).filter(Boolean))
-    const supplemental = supplementalFunds
-      .filter((fund) => !seen.has(fund.insCode) && !seen.has(normalizeSymbol(fund.symbol)))
-      .map((fund) => buildSupplementalFund(fund, typeId, supplementalMetrics[fund.insCode]))
-    return enrichFunds([...patchedBaseRows, ...supplemental], endDate || endISO)
+    return enrichFunds(patchedBaseRows, endDate || endISO)
       .map((fund) => ({
         ...fund,
-        leveragedRatio: leveragedRatios[String(fund.regNo)] ?? null,
+        leveragedRatio: leveragedRatios[String(fund.insCode)] ?? null,
         rowGroup: typeof getRowGroup === 'function' ? getRowGroup(fund) : null,
       }))
-  }, [funds, typeId, endDate, endISO, supplementalFunds, supplementalMetrics, leveragedRatios, getRowGroup, patchRow])
+  }, [funds, typeId, endDate, endISO, leveragedRatios, getRowGroup, patchRow])
   const etfRows = useMemo(() => allRows.filter((fund) => fund.isETF), [allRows])
   const issuanceRows = useMemo(() => allRows.filter((fund) => !fund.isETF), [allRows])
   const tradingRows = splitByTradingType
-    ? (tab === 'etf' ? etfRows : issuanceRows)
+    ? (tab === 'all' ? allRows : tab === 'etf' ? etfRows : issuanceRows)
     : allRows
+  const selectedGroup = groupTabs.find((item) => item.id === groupTab)
+  const matchesGroup = (fund, item) => typeof item?.filter === 'function'
+    ? item.filter(fund)
+    : fund.rowGroup === item?.id
   const sourceRows = groupTabs.length && groupTab !== 'all'
-    ? tradingRows.filter((fund) => fund.rowGroup === groupTab)
+    ? tradingRows.filter((fund) => matchesGroup(fund, selectedGroup))
     : tradingRows
 
   const columns = useMemo(
@@ -216,10 +217,13 @@ export default function FundCategoryPage({
     [excludeColumns, splitByTradingType, tab, includeLeveragedRatio]
   )
   const marketRows = useMarketBubbles(sourceRows)
-  const getTabCount = (id) => (id === 'etf' ? etfRows.length : issuanceRows.length)
+  const getTabCount = (id) => (id === 'all' ? allRows.length : id === 'etf' ? etfRows.length : issuanceRows.length)
   const getGroupCount = (id) => id === 'all'
     ? tradingRows.length
-    : tradingRows.filter((fund) => fund.rowGroup === id).length
+    : tradingRows.filter((fund) => matchesGroup(fund, groupTabs.find((item) => item.id === id))).length
+  const visibleGroupTabs = loading
+    ? groupTabs
+    : groupTabs.filter((item) => item.id === 'all' || getGroupCount(item.id) > 0)
 
   return (
     <FundsPageLayout
@@ -230,6 +234,7 @@ export default function FundCategoryPage({
       titleTail={titleTail}
       subtitle={subtitle}
       loading={loading}
+      rangePending={rangePending}
       startDate={startDate}
       endDate={endDate}
       startISO={startISO}
@@ -237,7 +242,9 @@ export default function FundCategoryPage({
       setStartISO={setStartISO}
       setEndISO={setEndISO}
       floatAsset={floatAsset}
+      coverage={coverage}
     >
+      {topContent}
       {splitByTradingType && (
         <motion.div
           initial={{ opacity: 0, y: 16 }}
@@ -246,6 +253,7 @@ export default function FundCategoryPage({
           className="flex flex-wrap gap-2 mb-6"
         >
           {[
+            { id: 'all', label: 'همه صندوق‌ها', badge: 'ETF و غیر ETF' },
             { id: 'etf', label: 'ETF', badge: 'قابل معامله در بازار' },
             { id: 'issuance', label: 'غیر ETF', badge: 'صدور/ابطالی یا غیرقابل معامله' },
           ].map((item) => (
@@ -270,6 +278,15 @@ export default function FundCategoryPage({
         </motion.div>
       )}
 
+      {splitByTradingType && tab === 'all' && (
+        <div className="mb-6 flex items-center gap-3 rounded-xl border border-amber-300/30 bg-amber-300/[0.08] px-4 py-3 text-amber-200">
+          <span aria-hidden="true" className="text-lg">⚠</span>
+          <p className="text-xs leading-6 sm:text-sm" style={{ fontWeight: 700 }}>
+            صندوق‌های ETF و صدور/ابطالی سازوکار معامله متفاوتی دارند؛ برای مقایسه دقیق‌تر، نوع صندوق را هم در نظر بگیرید.
+          </p>
+        </div>
+      )}
+
       {groupTabs.length > 0 && (
         <motion.div
           initial={{ opacity: 0, y: 16 }}
@@ -277,7 +294,7 @@ export default function FundCategoryPage({
           transition={{ duration: 0.4 }}
           className="flex flex-wrap gap-2 mb-6"
         >
-          {groupTabs.map((item) => (
+          {visibleGroupTabs.map((item) => (
             <button
               key={item.id}
               type="button"
@@ -299,6 +316,7 @@ export default function FundCategoryPage({
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
         <FundSummary rows={marketRows} loading={loading} />
         <FundsTable
+          key={`${tab}-${groupTab}`}
           columns={columns}
           rows={marketRows}
           defaultSortKey="score"

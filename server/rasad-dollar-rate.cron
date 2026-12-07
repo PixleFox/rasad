@@ -1,0 +1,7 @@
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RASAD_DATABASE_URL=postgresql:///rasad
+
+# Server clock is UTC. Hourly refresh keeps the dollar and ounce inputs fresh
+# without depending on CRON_TZ support or consuming excessive provider quota.
+5 * * * * www-data /usr/bin/flock -n /run/lock/rasad-dollar-rate.lock /usr/bin/python3 /opt/rasad/run_data_job.py --job dollar-rate --dataset exchange_rates -- /usr/bin/python3 /opt/rasad/update_exchange_rate.py >> /var/lib/rasad/gold-portfolios/market-daily.log 2>&1

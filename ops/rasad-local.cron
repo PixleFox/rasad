@@ -1,0 +1,5 @@
+SHELL=/bin/sh
+PATH=/usr/local/bin:/usr/bin:/bin:/usr/sbin:/sbin
+
+*/15 * * * * /bin/sh /Users/alireza/.local/bin/check_rasad_health.sh >> /Users/alireza/Library/Logs/rasad-health.log 2>&1
+10 4 * * * /bin/sh /Users/alireza/.local/bin/pull_rasad_backup.sh >> /Users/alireza/Library/Logs/rasad-backup.log 2>&1

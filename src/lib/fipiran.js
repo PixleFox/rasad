@@ -2,6 +2,15 @@
 // Fund snapshots are served by Rasad's API. The server persists Fipiran data,
 // merges sparse reporting days, and only contacts the source when data is absent.
 import { supplementalTsetmcFunds } from '../data/supplementalTsetmcFunds'
+import { classifyTradeMethod, TRADE_METHOD } from './fundClassification'
+import { getFundCapacityStatus } from './fundCapacity'
+import { normalizeFundWebsiteUrl } from './fundWebsite'
+import { buildDataCoverage } from './dataCoverage'
+import { managerIdentity as splitManagerName } from './managerIdentity.js'
+import { unitAdjustmentFactor, suspectedUnitAction, comparableRangeReturn, adjustedMarketReturn } from './fundUnitAdjustments.js'
+
+export { normalizeFundWebsiteUrl } from './fundWebsite'
+export { buildDataCoverage } from './dataCoverage'
 
 // fundType numeric codes → Persian labels (derived from live data sampling)
 export const FUND_TYPES = {
@@ -35,13 +44,17 @@ export const CATEGORIES = [
 
 // ── Formatting helpers ───────────────────────────────────────────────────────
 export const faNum = (n, opts) =>
-  Number.isFinite(Number(n)) ? Number(n).toLocaleString('fa-IR', opts) : '—'
+  n !== null && n !== undefined && n !== '' && Number.isFinite(Number(n))
+    ? Number(n).toLocaleString('fa-IR', opts)
+    : '—'
 
 // fundSize/netAsset are in Rial. 1 میلیارد تومان = 10^10 Rial.
 export const toBillionToman = (rial) => rial / 1e10
 
 export const fmtSize = (rial) =>
-  faNum(Math.round(toBillionToman(rial)), { maximumFractionDigits: 0 })
+  Number.isFinite(Number(rial)) && Number(rial) > 0
+    ? faNum(Math.round(toBillionToman(Number(rial))), { maximumFractionDigits: 0 })
+    : '—'
 
 export const fmtPercent = (v) =>
   Number.isFinite(v) ? faNum(v.toFixed(1)) + '٪' : '—'
@@ -106,40 +119,71 @@ const tseDateToISO = (date) => {
 }
 
 // ── Normalization ────────────────────────────────────────────────────────────
+const positiveOrNull = (value) => {
+  const number = Number(value)
+  return value !== null && value !== undefined && value !== '' && Number.isFinite(number) && number > 0
+    ? number
+    : null
+}
+
 function normalize(it) {
   // صندوق‌های ضمان و گارانتی → دسته مختلط (type 7)
-  const name = it.name || ''
-  const charity = it.fundType === 17 || name.includes('نیکوکاری')
+  const rawName = it.name || ''
+  const charity = it.fundType === 17 || rawName.includes('نیکوکاری')
+  const sourceInsCode = String(it.insCode || '').trim()
+  const sourceRegNo = String(it.regNo || '').trim()
+  const tsetmcIdentityOverride = sourceRegNo === '11316'
+    ? { insCode: '60410592153141114', symbol: 'دلتا' }
+    : null
   const fundType = charity
     ? 17
-    : (name.includes('ضمان') || name.includes('گارانتی'))
+    : (rawName.includes('ضمان') || rawName.includes('گارانتی'))
         ? 7
         : it.fundType
+  const name = cleanFundDisplayName(rawName, { ...it, type: fundType })
+  const tradeMethod = classifyTradeMethod(it)
+  const compAvailable = ['stock', 'bond', 'cash', 'deposit', 'other']
+    .some((field) => Number(it[field]) > 0)
 
-  return {
+  const fund = {
     regNo: it.regNo,
     name,
-    symbol: it.smallSymbolName || null,
+    symbol: tsetmcIdentityOverride?.symbol || it.smallSymbolName || null,
     type: fundType,
     typeLabel: FUND_TYPES[fundType] || 'سایر',
     // صندوق‌های نیکوکاری: گاهی type آن‌ها 4/6/7 ثبت می‌شه، نه 17
     isCharity: charity,
-    sizeRial: it.fundSize ?? it.netAsset ?? 0,
-    manager: it.manager || '',
-    insCode: it.insCode || null,
+    sizeRial: positiveOrNull(it.fundSize) ?? positiveOrNull(it.netAsset),
+    manager: splitManagerName(it.manager).displayName,
+    managerId: it._rasadManagerId || splitManagerName(it.manager).canonicalKey || null,
+    insCode: tsetmcIdentityOverride?.insCode || it.insCode || null,
     // Number of invested units (netAsset = units × NAV), used for money-flow.
-    units: Number(it.investedUnits) || 0,
+    units: positiveOrNull(it.investedUnits),
+    // Same-source unit count reserved for pure subscription/redemption flow.
+    flowUnits: positiveOrNull(it._rasadFlowUnits) ?? positiveOrNull(it.investedUnits),
+    flowUnitsSource: it._rasadFlowUnitsSource || it._rasadUnitsSource || 'fipiran',
+    flowUnitsDate: it._rasadFlowUnitsDate || it._rasadUnitsDate || it._rasadDataDate || null,
+    flowNav: positiveOrNull(it._rasadFlowNav) ?? positiveOrNull(it.cancelNav),
     // NAV used as the basis for range-return computation (redemption NAV,
     // falling back to statistical/issue NAV when missing).
-    navRet: it.cancelNav || it.statisticalNav || it.issueNav || 0,
+    navRet: positiveOrNull(it.cancelNav) ?? positiveOrNull(it.statisticalNav) ?? positiveOrNull(it.issueNav),
     // Raw NAVs (for reserve / bubble metrics)
-    statNav: Number(it.statisticalNav) || 0,
-    cancelNav: Number(it.cancelNav) || 0,
-    issueNav: Number(it.issueNav) || 0,
-    oneYearReturn: Number.isFinite(Number(it.annualEfficiency)) ? Number(it.annualEfficiency) : null,
+    statNav: positiveOrNull(it.statisticalNav),
+    cancelNav: positiveOrNull(it.cancelNav),
+    issueNav: positiveOrNull(it.issueNav),
+    oneYearReturn: it.annualEfficiency !== null && it.annualEfficiency !== undefined && it.annualEfficiency !== '' && Number.isFinite(Number(it.annualEfficiency))
+      ? Number(it.annualEfficiency)
+      : null,
+    dailyReturn: it.dailyEfficiency !== null && it.dailyEfficiency !== undefined && Number.isFinite(Number(it.dailyEfficiency)) ? Number(it.dailyEfficiency) : null,
+    weeklyReturn: it.weeklyEfficiency !== null && it.weeklyEfficiency !== undefined && Number.isFinite(Number(it.weeklyEfficiency)) ? Number(it.weeklyEfficiency) : null,
+    monthlyReturn: it.monthlyEfficiency !== null && it.monthlyEfficiency !== undefined && Number.isFinite(Number(it.monthlyEfficiency)) ? Number(it.monthlyEfficiency) : null,
+    quarterlyReturn: it.quarterlyEfficiency !== null && it.quarterlyEfficiency !== undefined && Number.isFinite(Number(it.quarterlyEfficiency)) ? Number(it.quarterlyEfficiency) : null,
+    sixMonthReturn: it.sixMonthEfficiency !== null && it.sixMonthEfficiency !== undefined && Number.isFinite(Number(it.sixMonthEfficiency)) ? Number(it.sixMonthEfficiency) : null,
     // Classification
-    isETF: it.typeOfInvest === 'Negotiable',
-    dividendDays: Number(it.dividendIntervalPeriod) || 0,
+    tradeMethod,
+    isETF: tradeMethod === TRADE_METHOD.ETF,
+    // Setareh Paydar Sepehr is accumulating, regardless of the upstream payout interval.
+    dividendDays: String(it.regNo).trim() === '11239' ? 0 : Number(it.dividendIntervalPeriod) || 0,
     initiationDate: it.initiationDate || null,
     // Asset composition (percentages)
     comp: {
@@ -149,8 +193,86 @@ function normalize(it) {
       deposit: Number(it.deposit) || 0,
       other: Number(it.other) || 0,
     },
-    website: Array.isArray(it.websiteAddress) ? it.websiteAddress[0] : it.websiteAddress || null,
+    compAvailable,
+    website: normalizeFundWebsiteUrl(it.websiteAddress),
     dataDate: it._rasadDataDate || null,
+    firstSeen: it._rasadFirstSeen || null,
+    lastSeen: it._rasadLastSeen || null,
+    identitySource: it._rasadIdentitySource || null,
+    unitsSource: it._rasadUnitsSource || null,
+    unitsDate: it._rasadUnitsDate || null,
+    navSource: it._rasadNavSource || null,
+    navDate: it._rasadNavDate || null,
+    aumSource: it._rasadAumSource || null,
+    aumDate: it._rasadAumDate || null,
+    returnValue: positiveOrNull(it._rasadReturnValue) ?? positiveOrNull(it.cancelNav) ?? positiveOrNull(it.statisticalNav) ?? positiveOrNull(it.issueNav),
+    returnValueSource: it._rasadReturnSource || 'fipiran-nav-fallback',
+    returnValueBasis: it._rasadReturnBasis || null,
+    returnValueDate: it._rasadReturnDate || it._rasadDataDate || null,
+    marketInstruments: Array.isArray(it._rasadMarketInstruments)
+      ? it._rasadMarketInstruments.filter((item) => item?.insCode && item?.symbol)
+      : [],
+    capacityValid: it._rasadCapacityValid === true || it.capacityValid === true,
+    fundAtCapacity: it._rasadFundAtCapacity === true || it.fundAtCapacity === true,
+    issuedUnits: positiveOrNull(it._rasadIssuedUnits ?? it.issuedUnits),
+    maxUnits: positiveOrNull(it._rasadMaxUnits ?? it.maxUnits),
+    remainingUnits: Number.isFinite(Number(it._rasadRemainingUnits ?? it.remainingUnits))
+      ? Number(it._rasadRemainingUnits ?? it.remainingUnits)
+      : null,
+    capacityDataDate: it._rasadCapacityDataDate || it.capacityDataDate || null,
+  }
+  return {
+    ...fund,
+    id: fundIdentityKey(fund) || fund.regNo,
+    fundKey: fundIdentityKey(fund) || fund.regNo,
+  }
+}
+
+export function normalizeLightFund(item) {
+  const returns = item.returns || {}
+  return normalize({
+    regNo: item.regNo,
+    name: item.name,
+    fundType: item.type,
+    typeOfInvest: item.isETF ? 'Negotiable' : 'IssuanceAndCancellation',
+    fundSize: item.aum,
+    dailyEfficiency: returns.daily,
+    weeklyEfficiency: returns.weekly,
+    monthlyEfficiency: returns.monthly,
+    quarterlyEfficiency: returns.quarterly,
+    sixMonthEfficiency: returns.sixMonth,
+    annualEfficiency: returns.annual,
+    cancelNav: item.nav,
+    statisticalNav: item.nav,
+    issueNav: item.nav,
+    investedUnits: item.units,
+    manager: item.manager,
+    smallSymbolName: item.symbol,
+    insCode: item.insCode,
+    dividendIntervalPeriod: item.dividendDays,
+    _rasadIdentityKey: item.id,
+    _rasadDataDate: item.dataDate,
+    _rasadReturnValue: item.returnValue,
+    _rasadReturnBasis: item.returnBasis,
+    _rasadReturnDate: item.returnDate,
+    _rasadReturnSource: item.returnSource,
+    _rasadMarketInstruments: item.marketInstruments,
+  })
+}
+
+export async function fetchFundList(date, options = {}) {
+  const response = await fetch(`/api/funds/list?date=${encodeURIComponent(date)}`, {
+    signal: options.signal,
+    cache: 'no-store',
+  })
+  if (!response.ok) throw new Error('خطا در دریافت فهرست صندوق‌ها')
+  const payload = await response.json()
+  return {
+    requestedDate: payload.requestedDate || date,
+    date: payload.date || date,
+    fetchedAt: payload.fetchedAt || null,
+    coverage: payload.coverage || null,
+    funds: ensureUniqueFundDisplayNames((payload.items || []).map(normalizeLightFund)),
   }
 }
 
@@ -160,21 +282,198 @@ const normalizeSymbolKey = (value) => String(value || '')
   .replace(/\s+/g, ' ')
   .trim()
 
-const cleanSupplementalName = (value) => normalizeSymbolKey(value)
-  .replace(/\s*(?:[-–—]\s*)?(?:\d+|[۰-۹]+|[٠-٩]+|یک|يک|اول|دوم|سوم|چهارم|پنجم|ششم)\s*$/g, '')
+const FUND_NAME_OVERRIDES = {
+  // The source currently publishes this as «رمایه گذاری قلک1-بخشی».
+  '40473515538481093': 'صندوق سرمایه گذاری بخشی قلک',
+  '54362614710319812': 'صندوق سرمایه گذاری بخشی نیروانا',
+}
+
+const FUND_TYPE_NAME_PREFIX = {
+  4: 'صندوق سرمایه گذاری درآمد ثابت',
+  5: 'صندوق سرمایه گذاری کالایی',
+  6: 'صندوق سرمایه گذاری سهامی',
+  7: 'صندوق سرمایه گذاری مختلط',
+  11: 'صندوق سرمایه گذاری بازارگردانی',
+  12: 'صندوق سرمایه گذاری جسورانه',
+  13: 'صندوق سرمایه گذاری پروژه',
+  16: 'صندوق سرمایه گذاری خصوصی',
+  17: 'صندوق سرمایه گذاری نیکوکاری',
+  18: 'صندوق سرمایه گذاری املاک و مستغلات',
+  21: 'صندوق سرمایه گذاری بخشی',
+  22: 'صندوق سرمایه گذاری اهرمی',
+  23: 'صندوق سرمایه گذاری شاخصی',
+  24: 'صندوق سرمایه گذاری تضمین اصل سرمایه',
+  25: 'صندوق سرمایه گذاری بازنشستگی',
+}
+
+export function cleanFundDisplayName(value, fund = {}) {
+  let name = normalizeSymbolKey(value)
+  if (!name) return ''
+
+  const insCode = String(fund.insCode || '').trim()
+  if (FUND_NAME_OVERRIDES[insCode]) return FUND_NAME_OVERRIDES[insCode]
+
+  const type = Number(fund.type ?? fund.fundType)
+  const symbol = normalizeSymbolKey(fund.symbol || fund.smallSymbolName)
+  const hasSourceSeriesMarker = /\d+\s*(?:-\s*(?:بخشی|ب))?(?:\s*\([^)]*\))?\s*$/.test(name)
+    || /-\s*بخشی\s*$/.test(name)
+
+  // A numeric source suffix is an internal series discriminator, not a fund
+  // name. Use the fund's own symbol as its clean, unique public name.
+  if (hasSourceSeriesMarker && symbol) {
+    const prefix = FUND_TYPE_NAME_PREFIX[type] || 'صندوق سرمایه گذاری'
+    return `${prefix} ${symbol}`
+  }
+
+  name = name
+    .replace(/^صندوق\s+س\.?\s*/g, 'صندوق سرمایه گذاری ')
+    .replace(/^ص\.\s*س\.?\s*/g, 'صندوق سرمایه گذاری ')
+    .replace(/(^|\s)رمایه\s*گذاری/g, '$1سرمایه گذاری')
+    .replace(/^صندوق سرمایه گذاری\s+سرمایه گذاری\s+/g, 'صندوق سرمایه گذاری ')
+    .replace(/^صندوق قابل معامله(?: با درآمد ثابت)?\s+/g, '')
+    .trim()
+
+  const isSectorStyle = type === 21 && /بخشی|صنایع|قلک|صندوق\s+راهبر/.test(name)
+  if (!isSectorStyle) return name
+
+  if (symbol) {
+    name = name.replace(new RegExp(`^${symbol.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*[-–—]\\s*`), '')
+  }
+
+  name = name
+    .replace(/\s*\([^)]*\)\s*$/g, '')
+    .replace(/\s*\d+\s*-\s*(?:بخشی|ب)\s*$/g, '')
+    .replace(/\s*-\s*بخشی\s*$/g, '')
+    .replace(/\s*\d+\s*$/g, '')
+    .replace(/راهبرصنایع/g, 'راهبر صنایع')
+    .trim()
+
+  name = name
+    .replace(/^قابل معامله\s+بخشی\s*/g, '')
+    .replace(/^صندوق سرمایه گذاری\s*/g, '')
+    .replace(/^صندوق\s*/g, '')
+    .replace(/^(?:(?:بخشی|سرمایه گذاری)\s+)+/g, '')
+    .trim()
+
+  return name ? `صندوق سرمایه گذاری بخشی ${name}` : 'صندوق سرمایه گذاری بخشی'
+}
+
+export function fundIdentityKey(fund) {
+  const insCode = fund?.insCode && String(fund.insCode).trim()
+  if (insCode) return `ins:${insCode}`
+  const regNo = fund?.regNo && String(fund.regNo).trim()
+  const symbol = normalizeSymbolKey(fund?.symbol || fund?.smallSymbolName)
+  if (regNo && symbol) return `reg-symbol:${regNo}:${symbol}`
+  if (regNo) return `reg:${regNo}`
+  const name = normalizeSymbolKey(fund?.name)
+  const manager = normalizeSymbolKey(fund?.manager)
+  return name ? `name:${name}:${manager}` : ''
+}
+
+export function normalizeFundSlug(value) {
+  return normalizeSymbolKey(value)
+    .replace(/[^\p{L}\p{N}]+/gu, '-')
+    .replace(/^-+|-+$/g, '')
+}
+
+const COLLIDING_FUND_SLUGS = new Set(['نگین'])
+
+export function fundPageSlug(fund) {
+  const base = normalizeFundSlug(
+    fund?.symbol ||
+    fund?.smallSymbolName ||
+    fund?.seoSlug ||
+    fund?.name ||
+    fund?.regNo ||
+    fund?.insCode ||
+    fundIdentityKey(fund)
+  )
+  if (COLLIDING_FUND_SLUGS.has(base)) {
+    const suffix = normalizeFundSlug(fund?.regNo || fund?.insCode || '')
+    if (suffix) return `${base}-${suffix}`
+  }
+  if (encodeURIComponent(base).length <= 150) return base
+  const suffix = normalizeFundSlug(fund?.regNo || fund?.insCode || '')
+  let head = ''
+  for (const ch of base) {
+    const next = `${head}${ch}`.replace(/-+$/g, '')
+    if (encodeURIComponent(suffix ? `${next}-${suffix}` : next).length > 150) break
+    head = `${head}${ch}`
+  }
+  return `${head.replace(/-+$/g, '')}${suffix ? `-${suffix}` : ''}`
+}
+
+export function fundPagePath(fund) {
+  const slug = fundPageSlug(fund)
+  return slug ? `/fund/${encodeURIComponent(slug)}` : '/ranking/'
+}
+
+export function fundMarketingPath(fund) {
+  const slug = fundPageSlug(fund)
+  return slug ? `/marketing/fund/${encodeURIComponent(slug)}` : '/marketing/'
+}
+
+export function fundSlugMatches(fund, rawSlug) {
+  const slug = normalizeFundSlug(decodeURIComponent(String(rawSlug || '')))
+  if (!slug) return false
+  const candidates = [
+    fund?.symbol,
+    fund?.smallSymbolName,
+    fund?.seoSlug,
+    fund?.regNo,
+    fund?.insCode,
+    fundPageSlug(fund),
+    fundIdentityKey(fund),
+    cleanFundDisplayName(fund?.name, fund),
+    fund?.name,
+  ]
+  return candidates.some((value) => normalizeFundSlug(value) === slug)
+}
+
+function ensureUniqueFundDisplayNames(funds) {
+  const groups = new Map()
+  for (const fund of funds) {
+    const key = normalizeSymbolKey(fund.name)
+    if (!key) continue
+    if (!groups.has(key)) groups.set(key, [])
+    groups.get(key).push(fund)
+  }
+
+  const duplicated = new Set(
+    [...groups.entries()]
+      .filter(([, group]) => new Set(group.map(fundIdentityKey).filter(Boolean)).size > 1)
+      .map(([key]) => key)
+  )
+  if (!duplicated.size) return funds
+
+  return funds.map((fund) => {
+    if (!duplicated.has(normalizeSymbolKey(fund.name))) return fund
+    const symbol = normalizeSymbolKey(fund.symbol)
+    if (!symbol) return fund
+    const prefix = FUND_TYPE_NAME_PREFIX[Number(fund.type)] || 'صندوق سرمایه گذاری'
+    return { ...fund, name: `${prefix} ${symbol}` }
+  })
+}
+
+const humanizeTsetmcName = (value) => normalizeSymbolKey(value)
+  .replace(/^ص\.?\s*س\.?\s*/, 'صندوق سرمایه گذاری ')
+  .replace(/^صندوق\s+س\.?\s*/, 'صندوق سرمایه گذاری ')
+  .replace(/درآمدثابت/g, 'درآمد ثابت')
+  .replace(/\s*-\s*(?:ثابت|سهام|م|د|ب)\s*$/g, '')
   .trim()
 
 function buildSupplementalTsetmcFund(item, metrics = {}) {
   const type = Number(item.type)
-  return {
+  const fund = {
     ...item,
-    name: cleanSupplementalName(item.name),
+    name: cleanFundDisplayName(metrics.name || item.name, { ...item, type }),
+    symbol: metrics.symbol || item.symbol,
     regNo: item.regNo || `tsetmc-${item.insCode}`,
-    id: item.regNo || `tsetmc-${item.insCode}`,
     type,
     typeLabel: FUND_TYPES[type] || 'سایر',
     isCharity: false,
     isETF: true,
+    tradeMethod: TRADE_METHOD.ETF,
     isSupplementalTsetmc: true,
     sizeRial: metrics.sizeRial ?? 0,
     units: metrics.units ?? 0,
@@ -198,6 +497,11 @@ function buildSupplementalTsetmcFund(item, metrics = {}) {
     stale: false,
     staleDate: null,
   }
+  return {
+    ...fund,
+    id: fundIdentityKey(fund) || fund.regNo,
+    fundKey: fundIdentityKey(fund) || fund.regNo,
+  }
 }
 
 const supplementalTsetmcByInsCode = new Map(supplementalTsetmcFunds.map((fund) => [String(fund.insCode), fund]))
@@ -214,37 +518,64 @@ function appendMissingSupplementalFunds(funds, metricsByInsCode = new Map()) {
 
 function mergeSupplementalMetrics(funds, metricsByInsCode = new Map()) {
   const merged = funds.map((fund) => {
-    const metric = fund.insCode ? metricsByInsCode.get(String(fund.insCode)) : null
-    if (!metric || !supplementalTsetmcByInsCode.has(String(fund.insCode))) return fund
+    const insCode = fund.insCode ? String(fund.insCode) : ''
+    const registryFund = supplementalTsetmcByInsCode.get(insCode)
+    const metric = metricsByInsCode.get(insCode)
+    if (!registryFund) return fund
     return {
       ...fund,
-      sizeRial: metric.sizeRial ?? fund.sizeRial,
-      units: metric.units ?? fund.units,
-      navRet: metric.navRet ?? fund.navRet,
-      cancelNav: metric.navRet ?? fund.cancelNav,
-      rangeReturn: metric.rangeReturn ?? fund.rangeReturn,
-      rangeSource: metric.rangeReturn != null ? 'tsetmc' : fund.rangeSource,
-      marketReturnStartDate: metric.marketReturnStartDate ?? fund.marketReturnStartDate,
-      marketReturnEndDate: metric.marketReturnEndDate ?? fund.marketReturnEndDate,
-      rangeDayCount: metric.rangeDayCount ?? fund.rangeDayCount,
-      dataDate: metric.dataDate ?? fund.dataDate,
+      // TSETMC owns tradable-fund identity. Fipiran remains the source for NAV,
+      // AUM and returns, but may not rename or reclassify the instrument.
+      name: registryFund.name,
+      symbol: metric?.symbol ?? registryFund.symbol,
+      sizeRial: metric?.sizeRial ?? fund.sizeRial,
+      units: metric?.units ?? fund.units,
+      navRet: metric?.navRet ?? fund.navRet,
+      cancelNav: metric?.navRet ?? fund.cancelNav,
+      rangeReturn: metric?.rangeReturn ?? fund.rangeReturn,
+      rangeSource: metric?.rangeReturn != null ? 'tsetmc' : fund.rangeSource,
+      marketReturnStartDate: metric?.marketReturnStartDate ?? fund.marketReturnStartDate,
+      marketReturnEndDate: metric?.marketReturnEndDate ?? fund.marketReturnEndDate,
+      rangeDayCount: metric?.rangeDayCount ?? fund.rangeDayCount,
+      dataDate: metric?.dataDate ?? fund.dataDate,
     }
   })
   return appendMissingSupplementalFunds(merged, metricsByInsCode)
 }
 
 // ── TSETMC Market Quality ─────────────────────────────────────────────────────
-const TSETMC_BASE = '/tsetmc'
+const TSETMC_BASE = '/api/tsetmc'
 const _tsetmcCache = new Map()
+const _tsetmcInflight = new Map()
 
 async function _fetchTsetmc(path) {
   if (_tsetmcCache.has(path)) return _tsetmcCache.get(path)
-  const res = await fetch(`${TSETMC_BASE}/${path}`)
-  if (!res.ok) throw new Error(`tsetmc ${res.status}`)
-  const data = await res.json()
-  _tsetmcCache.set(path, data)
-  return data
+  if (_tsetmcInflight.has(path)) return _tsetmcInflight.get(path)
+  const request = (async () => {
+    const controller = new AbortController()
+    const timeout = setTimeout(() => controller.abort(), 4500)
+    try {
+      const res = await fetch(`${TSETMC_BASE}/${path}`, { signal: controller.signal })
+      if (!res.ok) throw new Error(`tsetmc ${res.status}`)
+      const data = await res.json()
+      _tsetmcCache.set(path, data)
+      return data
+    } finally {
+      clearTimeout(timeout)
+    }
+  })()
+  _tsetmcInflight.set(path, request)
+  request.then(
+    () => _tsetmcInflight.delete(path),
+    () => _tsetmcInflight.delete(path),
+  )
+  return request
 }
+
+const withFallbackAfter = (promise, timeoutMs, fallback) => Promise.race([
+  promise,
+  new Promise((resolve) => setTimeout(() => resolve(fallback), timeoutMs)),
+])
 
 const isPositiveNumber = (value) => Number.isFinite(Number(value)) && Number(value) > 0
 
@@ -272,6 +603,7 @@ const writeServerQualityCache = (insCode, quality) => {
 
 const mergeWithCachedQuality = (current, cached) => {
   if (!cached) return current
+  const capacity = current.capacityValid ? current : cached
   return {
     ...current,
     mmVolBT: isPositiveNumber(current.mmVolBT) ? current.mmVolBT : cached.mmVolBT ?? current.mmVolBT,
@@ -280,15 +612,23 @@ const mergeWithCachedQuality = (current, cached) => {
     volume: isPositiveNumber(current.volume) ? current.volume : cached.volume ?? current.volume,
     pClose: isPositiveNumber(current.pClose) ? current.pClose : cached.pClose ?? current.pClose,
     pLastTrade: isPositiveNumber(current.pLastTrade) ? current.pLastTrade : cached.pLastTrade ?? current.pLastTrade,
+    pRedTran: isPositiveNumber(current.pRedTran) ? current.pRedTran : cached.pRedTran ?? current.pRedTran,
+    bubblePct: Number.isFinite(current.bubblePct) ? current.bubblePct : cached.bubblePct ?? current.bubblePct,
     pYest: isPositiveNumber(current.pYest) ? current.pYest : cached.pYest ?? current.pYest,
+    capacityValid: capacity.capacityValid ?? false,
+    fundAtCapacity: capacity.fundAtCapacity ?? false,
+    issuedUnits: capacity.issuedUnits ?? current.issuedUnits,
+    maxUnits: capacity.maxUnits ?? current.maxUnits,
+    remainingUnits: capacity.remainingUnits ?? current.remainingUnits,
+    capacityDataDate: capacity.capacityDataDate ?? current.capacityDataDate,
   }
 }
 
 export async function fetchTsetmcQuality(insCode) {
   const [price, fund, info, limits, daily] = await Promise.all([
-    _fetchTsetmc(`ClosingPrice/GetClosingPriceInfo/${insCode}`),
+    _fetchTsetmc(`ClosingPrice/GetClosingPriceInfo/${insCode}`).catch(() => ({ closingPriceInfo: null })),
     _fetchTsetmc(`Fund/GetETFByInsCode/${insCode}`).catch(() => ({ etf: null })),
-    _fetchTsetmc(`Instrument/GetInstrumentInfo/${insCode}`),
+    _fetchTsetmc(`Instrument/GetInstrumentInfo/${insCode}`).catch(() => ({ instrumentInfo: null })),
     _fetchTsetmc(`BestLimits/${insCode}`).catch(() => ({ bestLimits: [] })),
     _fetchTsetmc(`ClosingPrice/GetClosingPriceDailyList/${insCode}/30`).catch(() => ({ closingPriceDaily: [] })),
   ])
@@ -333,6 +673,11 @@ export async function fetchTsetmcQuality(insCode) {
   const avgDailyTrades = dailyList.length > 0
     ? dailyList.reduce((s, d) => s + (d.zTotTran ?? 0), 0) / dailyList.length
     : null
+  const capacity = getFundCapacityStatus({
+    issuedUnits: inf?.etfIssuedUnit,
+    maxUnits: inf?.zTitad,
+    dataDate: inf?.etfUnitDeven,
+  })
 
   const currentQuality = {
     pClose,
@@ -345,17 +690,80 @@ export async function fetchTsetmcQuality(insCode) {
     volume:         cp?.qTotTran5J     ?? null,
     avgMonthVol:    inf?.qTotTran5JAvg ?? null,
     mmVolBT:        mmVolBT > 0 ? mmVolBT : null,
-    issuedUnits:    inf?.etfIssuedUnit  ?? null,
+    issuedUnits: capacity.issuedUnits,
+    maxUnits: capacity.maxUnits,
+    remainingUnits: capacity.remainingUnits,
+    capacityDataDate: capacity.dataDate,
+    capacityValid: capacity.valid,
+    fundAtCapacity: capacity.isAtCapacity,
     netFlowBT,
     avgDailyTrades,
   }
   const isLiveBoardValid = isPositiveNumber(currentQuality.mmVolBT) && Number.isFinite(Number(currentQuality.changePct))
-  if (isLiveBoardValid) {
-    writeServerQualityCache(insCode, currentQuality)
-    return currentQuality
-  }
   const cachedQuality = await readServerQualityCache(insCode)
-  return mergeWithCachedQuality(currentQuality, cachedQuality)
+  const mergedQuality = mergeWithCachedQuality(currentQuality, cachedQuality)
+  if (isLiveBoardValid || currentQuality.capacityValid) writeServerQualityCache(insCode, mergedQuality)
+  return mergedQuality
+}
+
+export async function fetchTsetmcFundDetails(insCode) {
+  if (!insCode) return null
+  const [price, fund, info, limits, daily, clientType, clientHistory, shareholders, trades, intraday] = await Promise.all([
+    _fetchTsetmc(`ClosingPrice/GetClosingPriceInfo/${insCode}`).catch(() => ({})),
+    _fetchTsetmc(`Fund/GetETFByInsCode/${insCode}`).catch(() => ({ etf: null })),
+    _fetchTsetmc(`Instrument/GetInstrumentInfo/${insCode}`).catch(() => ({})),
+    _fetchTsetmc(`BestLimits/${insCode}`).catch(() => ({ bestLimits: [] })),
+    _fetchTsetmc(`ClosingPrice/GetClosingPriceDailyList/${insCode}/120`).catch(() => ({ closingPriceDaily: [] })),
+    _fetchTsetmc(`ClientType/GetClientType/${insCode}/1/0`).catch(() => ({ clientType: null })),
+    _fetchTsetmc(`ClientType/GetClientTypeHistory/${insCode}`).catch(() => ({ clientType: [] })),
+    _fetchTsetmc(`Shareholder/GetInstrumentShareHolderLast/${insCode}`).catch(() => ({ shareHolder: [] })),
+    _fetchTsetmc(`Trade/GetTrade/${insCode}`).catch(() => ({ trade: [] })),
+    _fetchTsetmc(`Trade/GetTradeIntraDay/${insCode}`).catch(() => ({ tradeIntraDay: [] })),
+  ])
+  const cp = price.closingPriceInfo || {}
+  const etf = fund.etf || {}
+  const inf = info.instrumentInfo || {}
+  const pClose = cp.pClosing ?? null
+  const pLastTrade = cp.pDrCotVal ?? null
+  const pRedTran = etf.pRedTran ?? null
+  const pYest = cp.priceYesterday ?? null
+  const client = clientType.clientType || null
+  const clientNetVolume = client ? (client.buy_I_Volume ?? 0) - (client.sell_I_Volume ?? 0) : null
+  const clientNetValueBT = client && (pClose || pLastTrade) ? (clientNetVolume * (pClose || pLastTrade)) / 1e10 : null
+  const capacity = getFundCapacityStatus({
+    issuedUnits: inf?.etfIssuedUnit,
+    maxUnits: inf?.zTitad,
+    dataDate: inf?.etfUnitDeven,
+  })
+  return {
+    pClose,
+    pLastTrade,
+    pRedTran,
+    pYest,
+    changePct: pClose != null && pYest > 0 ? ((pClose - pYest) / pYest) * 100 : null,
+    bubblePct: calculateMarketBubble(pLastTrade, pRedTran),
+    tradesCount: cp.zTotTran ?? null,
+    volume: cp.qTotTran5J ?? null,
+    valueBT: cp.qTotCap ? cp.qTotCap / 1e10 : null,
+    avgMonthVol: inf.qTotTran5JAvg ?? null,
+    capacityValid: capacity.valid,
+    fundAtCapacity: capacity.isAtCapacity,
+    issuedUnits: capacity.issuedUnits,
+    maxUnits: capacity.maxUnits,
+    remainingUnits: capacity.remainingUnits,
+    capacityDataDate: capacity.dataDate,
+    bestLimits: (limits.bestLimits || []).slice(0, 5),
+    daily: (daily.closingPriceDaily || [])
+      .filter((row) => Number(row?.pClosing) > 0)
+      .sort((a, b) => Number(a.dEven) - Number(b.dEven)),
+    clientType: client,
+    clientHistory: Array.isArray(clientHistory.clientType) ? clientHistory.clientType : [],
+    clientNetVolume,
+    clientNetValueBT,
+    shareholders: shareholders.shareHolder || [],
+    trades: (trades.trade || []).slice(-20),
+    intraday: (intraday.tradeIntraDay || []).slice(-120),
+  }
 }
 
 export function scoreBoardMarketMaker(mmVolBT, sizeRial) {
@@ -451,10 +859,24 @@ async function mapWithConcurrency(items, limit, mapper) {
   return out
 }
 
-async function fetchEtfMarketRangeReturn(fund, startISO, endISO, priceField) {
+export async function fetchEtfMarketRangeReturn(fund, startISO, endISO, priceField = 'pDrCotVal') {
   if (!fund?.insCode) return null
   const count = Math.min(500, Math.max(60, daysBetween(startISO, endISO) + 35))
   const dailyList = await fetchTsetmcDailyList(fund.insCode, count)
+  return etfMarketRangeFromDaily(dailyList, startISO, endISO, priceField)
+}
+
+export async function fetchEtfMarketPeriodReturns(insCode, periods, endISO) {
+  const count = Math.min(500, Math.max(60, ...periods.map(({ start }) => daysBetween(start, endISO) + 35)))
+  const rows = await fetchTsetmcDailyList(insCode, count)
+  return Object.fromEntries(periods.map(({ key, start }) => {
+    const result = etfMarketRangeFromDaily(rows, start, endISO, 'pClosing')
+    return [key, result?.marketReturnStartDate && daysBetween(result.marketReturnStartDate, start) <= 7
+      && daysBetween(result.marketReturnEndDate, endISO) <= 7 ? result.rangeReturn : null]
+  }))
+}
+
+function etfMarketRangeFromDaily(dailyList, startISO, endISO, priceField) {
   const startRow = pickDailyOnOrBefore(dailyList, startISO, priceField)
   const endRow = pickDailyOnOrBefore(dailyList, endISO, priceField)
   const startPrice = Number(startRow?.[priceField])
@@ -464,7 +886,7 @@ async function fetchEtfMarketRangeReturn(fund, startISO, endISO, priceField) {
   const dayCount = marketStartDate && marketEndDate ? daysBetween(marketStartDate, marketEndDate) : null
   if (!(startPrice > 0) || !(endPrice > 0) || !dayCount) return null
   return {
-    rangeReturn: (endPrice / startPrice - 1) * 100,
+    rangeReturn: adjustedMarketReturn(dailyList, startRow, endRow, priceField),
     rangeSource: 'market',
     rangePriceField: priceField,
     marketStartPrice: startPrice,
@@ -497,10 +919,12 @@ async function fetchSupplementalTsetmcMetric(fund, startISO, endISO) {
     ? daysBetween(marketReturnStartDate, marketReturnEndDate)
     : null
   return {
+    name: humanizeTsetmcName(info?.lVal30) || null,
+    symbol: normalizeSymbolKey(info?.lVal18AFC) || null,
     units,
     navRet: nav,
     sizeRial: units > 0 && nav > 0 ? units * nav : 0,
-    rangeReturn: startPrice > 0 && endPrice > 0 ? (endPrice / startPrice - 1) * 100 : null,
+    rangeReturn: startPrice > 0 && endPrice > 0 ? adjustedMarketReturn(dailyList, startRow, endRow) : null,
     marketReturnStartDate,
     marketReturnEndDate,
     rangeDayCount,
@@ -571,47 +995,105 @@ const _cache = new Map() // completed snapshots by requested date
 const _inflight = new Map()
 const wait = (milliseconds) => new Promise((resolve) => setTimeout(resolve, milliseconds))
 
-async function fetchSnapshotFromServer(date) {
+const snapshotTransfers = new Map()
+async function fetchSnapshotFromServer(date, storedOnly = false, fundType = null) {
   const deadline = Date.now() + 20 * 60 * 1000
+  let failures = 0
   while (Date.now() < deadline) {
-    const response = await fetch(`/api/funds/compare?date=${encodeURIComponent(date)}`)
-    if (response.status === 202) {
-      await wait(2000)
-      continue
+    try {
+      // The server already materializes snapshots. Bypass the browser's HTTP
+      // cache so a completed TSETMC ingestion becomes visible immediately.
+      const key = `${date}:${storedOnly}:${fundType ?? 'all'}`
+      const previous = snapshotTransfers.get(key)
+      const response = await fetch(`/api/funds/compare?date=${encodeURIComponent(date)}&view=compact${storedOnly ? '&source=stored' : ''}${fundType == null ? '' : `&type=${encodeURIComponent(fundType)}`}`, {
+        cache: 'no-store',
+        headers: previous?.etag ? { 'If-None-Match': previous.etag } : {},
+      })
+      if (response.status === 304 && previous) return previous.payload
+      if (response.status === 202) {
+        await wait(2000)
+        continue
+      }
+      if (response.ok) {
+        const payload = await response.json()
+        snapshotTransfers.set(key, { payload, etag: response.headers.get('ETag') })
+        if (snapshotTransfers.size > 32) snapshotTransfers.delete(snapshotTransfers.keys().next().value)
+        return payload
+      }
+      if (response.status !== 429 && response.status < 500) {
+        const error = new Error('داده‌ای برای این بازه پیدا نشد')
+        error.retryable = false
+        throw error
+      }
+      throw new Error('پاسخ موقت نامعتبر از سرور داده')
+    } catch (error) {
+      if (error.retryable === false) throw error
+      failures += 1
+      if (failures >= 4) throw error
+      await wait(750 * failures)
     }
-    if (!response.ok) throw new Error('داده‌ای برای این بازه پیدا نشد')
-    return response.json()
   }
   throw new Error('دریافت این بازه بیش از حد معمول طول کشید؛ دوباره تلاش کنید')
 }
 
 // Fetches the all-funds comparison snapshot for a date, walking back day-by-day
 // (holidays/weekends have no data) until a populated snapshot is found.
-export function fetchFundCompare(startDate) {
-  if (_cache.has(startDate)) return Promise.resolve(_cache.get(startDate))
-  if (_inflight.has(startDate)) return _inflight.get(startDate)
+export function fetchFundCompare(startDate, { storedOnly = false, reuseLive = false, fundType = null } = {}) {
+  const liveDate = startDate === todayISO()
+  const key = `${startDate}:${storedOnly}:${fundType ?? 'all'}`
+  const cached = _cache.get(key)
+  if (cached && (liveDate
+    ? reuseLive && Date.now() - cached.receivedAt < 10000
+    : !storedOnly || Date.now() - cached.receivedAt < 60000)) {
+    return Promise.resolve(cached)
+  }
+  if (_inflight.has(key)) return _inflight.get(key)
 
   const promise = (async () => {
-    const payload = await fetchSnapshotFromServer(startDate)
-    const normalizedFunds = (payload.items || []).map(normalize).map((fund) => ({
-      ...fund,
-      stale: fund.dataDate !== payload.date,
-      staleDate: fund.dataDate !== payload.date ? fund.dataDate : null,
-      dataDate: fund.dataDate || payload.date,
-    }))
-    const supplementalMetrics = await fetchSupplementalTsetmcMetrics(payload.date, payload.date)
-    const funds = mergeSupplementalMetrics(normalizedFunds, supplementalMetrics)
+    const payload = await fetchSnapshotFromServer(startDate, storedOnly, fundType)
+    const normalized = (payload.funds || payload.items || []).map(normalize)
+    const latestTsetmcDate = normalized.reduce((latest, fund) =>
+      fund.returnValueSource === 'tsetmc-market' && fund.returnValueDate > latest ? fund.returnValueDate : latest, '')
+    const latestFundDataDate = normalized.reduce((latest, fund) =>
+      fund.returnValueSource !== 'tsetmc-market' && fund.dataDate > latest ? fund.dataDate : latest, '')
+    const normalizedFunds = normalized.map((fund) => {
+      const freshnessDate = fund.returnValueSource === 'tsetmc-market' ? fund.returnValueDate : fund.dataDate
+      const freshnessBaseline = fund.returnValueSource === 'tsetmc-market' ? latestTsetmcDate : latestFundDataDate
+      const stale = Boolean(freshnessDate && freshnessBaseline && freshnessDate < freshnessBaseline)
+      return {
+        ...fund,
+        stale,
+        staleDate: stale ? freshnessDate : null,
+        dataDate: fund.dataDate || null,
+      }
+    })
+    // Every page reads the same permanent server-side catalog. The browser no
+    // longer owns or appends a second, independently changing fund list.
+    const funds = ensureUniqueFundDisplayNames(normalizedFunds)
     const out = {
+      receivedAt: Date.now(),
+      requestedDate: payload.requestedDate || startDate,
       date: payload.date,
+      fetchedAt: payload.fetchedAt || null,
       funds,
       staleFundsCount: funds.filter((fund) => fund.stale).length,
+      coverage: buildDataCoverage({
+        funds,
+        requestedDate: payload.requestedDate || startDate,
+        dataDate: payload.date,
+        lastReceivedAt: payload.fetchedAt || null,
+        sources: payload.coverage?.sources || [],
+      }),
     }
-    _cache.set(startDate, out)
+    _cache.set(key, out)
     return out
   })()
 
-  _inflight.set(startDate, promise)
-  promise.finally(() => _inflight.delete(startDate))
+  _inflight.set(key, promise)
+  promise.then(
+    () => _inflight.delete(key),
+    () => _inflight.delete(key),
+  )
   return promise
 }
 
@@ -628,22 +1110,32 @@ export async function fetchRangeReturns(startISO, endISO, options = {}) {
   } = options
   // Fetch both endpoints in parallel
   const [endSnap, startSnap] = await Promise.all([
-    fetchFundCompare(endISO),
-    fetchFundCompare(startISO),
+    fetchFundCompare(endISO, options),
+    fetchFundCompare(startISO, options),
   ])
 
-  const startById = new Map(startSnap.funds.map((f) => [f.regNo, f]))
+  const startById = new Map(startSnap.funds.map((f) => [fundIdentityKey(f), f]))
 
   const funds = endSnap.funds.map((f) => {
-    const s = startById.get(f.regNo)
-    const rangeReturn =
-      s && s.navRet > 0 && f.navRet > 0 ? (f.navRet / s.navRet - 1) * 100 : null
+    const s = startById.get(fundIdentityKey(f))
+    const startValue = positiveOrNull(s?.returnValue) ?? positiveOrNull(s?.navRet)
+    const endValue = positiveOrNull(f.returnValue) ?? positiveOrNull(f.navRet)
+    const rangeReturn = startValue && endValue ? comparableRangeReturn(s, f, fundIdentityKey(f)) : null
+    const tsetmcMarket = s?.returnValueSource === 'tsetmc-market' && f.returnValueSource === 'tsetmc-market'
     return {
       ...f,
       rangeReturn,
-      rangeSource: 'nav',
+      rangeSource: tsetmcMarket ? 'market' : 'nav',
+      marketReturnStartDate: tsetmcMarket ? s.returnValueDate : null,
+      marketReturnEndDate: tsetmcMarket ? f.returnValueDate : null,
       rangeDayCount: daysBetween(startSnap.date, endSnap.date),
-      unitsStart: s ? s.units : null,
+      flowUnitsStart: s ? s.flowUnits : null,
+      flowNavStart: s?.flowNav ?? null,
+      flowUnitsStartSource: s?.flowUnitsSource || null,
+      flowUnitsStartDate: s?.flowUnitsDate || null,
+      flowRangeStart: startISO,
+      flowRangeEnd: endISO,
+      sizeStartRial: s?.sizeRial > 0 ? s.sizeRial : null,
       startDataDate: s?.dataDate ?? null,
       startDataStale: Boolean(s?.stale),
     }
@@ -657,18 +1149,17 @@ export async function fetchRangeReturns(startISO, endISO, options = {}) {
       fund.insCode &&
       (!allowedTypes || allowedTypes.has(fund.type))
     )
-    const marketByRegNo = new Map()
+    const marketByFundKey = new Map()
     await mapWithConcurrency(marketCandidates, 6, async (fund) => {
       try {
         const market = await fetchEtfMarketRangeReturn(fund, startISO, endISO, marketPriceField)
-        if (market) marketByRegNo.set(fund.regNo, market)
+        if (market) marketByFundKey.set(fundIdentityKey(fund), market)
       } catch {}
     })
-    outFunds = funds.map((fund) => marketByRegNo.has(fund.regNo) ? { ...fund, ...marketByRegNo.get(fund.regNo) } : fund)
+    outFunds = funds.map((fund) => marketByFundKey.has(fundIdentityKey(fund)) ? { ...fund, ...marketByFundKey.get(fundIdentityKey(fund)) } : fund)
   }
 
-  const supplementalMetrics = await fetchSupplementalTsetmcMetrics(startISO, endISO)
-  outFunds = mergeSupplementalMetrics(outFunds, supplementalMetrics)
+  outFunds = ensureUniqueFundDisplayNames(outFunds)
 
   return {
     startDate: startSnap.date,
@@ -676,6 +1167,14 @@ export async function fetchRangeReturns(startISO, endISO, options = {}) {
     staleFundsCount: outFunds.filter((fund) => fund.stale).length,
     staleDate: null,
     funds: outFunds,
+    coverage: buildDataCoverage({
+      funds: outFunds,
+      requestedDate: endSnap.requestedDate || endISO,
+      dataDate: endSnap.date,
+      lastReceivedAt: endSnap.fetchedAt,
+      sources: endSnap.coverage?.sources || [],
+      calculated: true,
+    }),
   }
 }
 
@@ -705,6 +1204,26 @@ export const AGG_CATEGORIES = [
 const NAMED_AGG_TYPES = [4, 22, 6, 21, 7, 5, 23]
 const validReturn = (r) => Number.isFinite(r) && Math.abs(r) < 10000
 
+export function estimateFundFlowRial(fund) {
+  const endUnits = Number(fund?.flowUnits)
+  const startUnits = Number(fund?.flowUnitsStart)
+  const nav = Number(fund?.flowNav ?? fund?.navRet)
+  const startDate = String(fund?.flowUnitsStartDate || '')
+  const endDate = String(fund?.flowUnitsDate || '')
+  const rangeStart = String(fund?.flowRangeStart || '')
+  const rangeEnd = String(fund?.flowRangeEnd || '')
+  const startSource = String(fund?.flowUnitsStartSource || '').split('-')[0]
+  const endSource = String(fund?.flowUnitsSource || '').split('-')[0]
+  const validDates = startDate && endDate && startDate < endDate &&
+    (!rangeStart || startDate <= rangeStart) && (!rangeEnd || endDate <= rangeEnd)
+  const sameSource = startSource && endSource && startSource === endSource
+  const factor = unitAdjustmentFactor(fundIdentityKey(fund), startDate, endDate)
+  const suspect = factor === 1 && suspectedUnitAction(startUnits, endUnits, fund?.flowNavStart, nav)
+  return endUnits > 0 && startUnits > 0 && nav > 0 && validDates && sameSource && !suspect
+    ? (endUnits - startUnits * factor) * nav
+    : null
+}
+
 // Per category: AUM-weighted average range return, and net money flow over the
 // range = Σ (unitsEnd − unitsStart) × NAVend  (Rial → میلیارد تومان).
 // Positive flow = net inflow (money entered the category).
@@ -722,9 +1241,8 @@ export function aggregateByCategory(funds) {
         weight += f.sizeRial
         weightedReturn += f.rangeReturn * f.sizeRial
       }
-      if (Number.isFinite(f.unitsStart) && f.navRet > 0) {
-        flowRial += (f.units - f.unitsStart) * f.navRet
-      }
+      const fundFlow = estimateFundFlowRial(f)
+      if (Number.isFinite(fundFlow)) flowRial += fundFlow
     }
 
     return {
@@ -755,7 +1273,7 @@ export const isNewFund = (initiation, endISO) => {
   const started = new Date(initiation)
   const ended = new Date(endISO + 'T23:59:59')
   const days = (ended - started) / 86400000
-  return Number.isFinite(days) && days >= 0 && days <= 30
+  return Number.isFinite(days) && days >= 0 && days <= 45
 }
 
 // Fund reserve (میلیارد تومان): (statistical − redemption NAV) × units.
@@ -764,6 +1282,7 @@ export const reserveBillionToman = (f) =>
 
 // Asset-risk index 0..100 from composition (stocks are the riskiest).
 export const riskLevel = (f) => {
+  if (f.compAvailable === false) return null
   const c = f.comp || {}
   const r = c.stock * 1 + c.other * 0.6 + c.bond * 0.15
   return Math.max(0, Math.min(100, Math.round(r)))
@@ -830,11 +1349,7 @@ export function enrichFunds(funds, endISO) {
       type === 4 ? Math.max(0, 1 - (f.comp?.stock || 0) / 100) : null
     )
     // flow: positive = inflow (good sign), normalize within group
-    const flows = group.map(({ f }) =>
-      Number.isFinite(f.unitsStart) && f.navRet > 0
-        ? (f.units - f.unitsStart) * f.navRet
-        : null
-    )
+    const flows = group.map(({ f }) => estimateFundFlowRial(f))
 
     // Normalize each dimension
     const nRet     = normMap(rets)
@@ -900,68 +1415,13 @@ export function enrichFunds(funds, endISO) {
     reserve:    metrics[i].reserve,
     bubble:     metrics[i].bubble,
     risk:       metrics[i].risk,
-    rasadScore: scores[i] ?? 10,
+    rasadScore: f.sizeRial > 0 || Number.isFinite(f.rangeReturn) ? (scores[i] ?? null) : null,
     isNew:      isNewFund(f.initiationDate, endISO),
   }))
 }
 
 // ── Manager aggregation (مدیران صندوق‌ها صفحه) ─────────────────────────────
-// Strip entity-type prefixes (longest first) so same-brand entities merge.
-const MGMT_PREFIXES = [
-  ['مشاور سرمایه‌گذاری ', 'مشاور'],
-  ['مشاور سرمایه گذاری ', 'مشاور'],
-  ['مشاورسرمایه گذاری ', 'مشاور'],
-  ['سرمایه گذاری ', 'سرمایه‌گذاری'],
-  ['سبدگردانی ', 'سبدگردان'],
-  ['سبد گردان ', 'سبدگردان'],
-  ['سبدگردان ', 'سبدگردان'],
-  ['سبدگردن ', 'سبدگردان'],     // typo in Fipiran source
-  ['کارگزاری ', 'کارگزاری'],
-  ['هلدینگ ', 'هلدینگ'],
-  ['گروه مالی ', 'گروه مالی'],
-  ['گروه ', 'گروه'],
-  ['تأمین سرمایه ', 'تامین سرمایه'],
-  ['تامین سرمایه ', 'تامین سرمایه'],
-]
-
-// Known core-name aliases (spacing / typo variations in Fipiran source).
-const CORE_ALIASES = {
-  'سود آفرین': 'سودآفرین',
-  'نو ویرا': 'نوویرا',
-  'اگاه': 'آگاه',
-  'فراز ایده نوآفرین تک فاینتک': 'فراز ایده نوآفرین تک',
-  'آگاه سهامی خاص': 'آگاه',
-  'گستره فیروزه': 'توسعه فیروزه',
-  'توسعه فیروزه پویا': 'توسعه فیروزه',
-}
-
-const LEGAL_PREFIX_RE = /^(?:شرکت|مؤسسه|موسسه|نهاد مالی)\s+/
-const LEGAL_SUFFIX_RE = /\s*(?:\(|\[)?(?:سهامی\s+خاص|سهامی\s+عام|با\s+مسئولیت\s+محدود|مسئولیت\s+محدود)(?:\)|\])?\s*$/
-
-function normalizeStr(s) {
-  return (s || '')
-    .trim()
-    .replace(/[يى]/g, 'ی')
-    .replace(/ك/g, 'ک')
-    .replace(/[\u200c\u200d\u200e\u200f]/g, ' ')
-    .replace(/[،,؛;:_–—-]+/g, ' ')
-    .replace(/\s+/g, ' ')
-}
-
-function splitManagerName(rawName) {
-  let n = normalizeStr(rawName)
-  while (LEGAL_PREFIX_RE.test(n)) n = n.replace(LEGAL_PREFIX_RE, '').trim()
-  for (const [prefix, entityType] of MGMT_PREFIXES) {
-    if (n.startsWith(prefix)) {
-      const rawCore = n.slice(prefix.length).replace(LEGAL_SUFFIX_RE, '').trim()
-      const core = CORE_ALIASES[rawCore] ?? rawCore
-      return { core, canonicalKey: normalizeStr(core).replace(/\s+/g, ''), entityType }
-    }
-  }
-  const rawCore = n.replace(LEGAL_SUFFIX_RE, '').trim()
-  const core = CORE_ALIASES[rawCore] ?? rawCore
-  return { core, canonicalKey: normalizeStr(core).replace(/\s+/g, ''), entityType: '' }
-}
+// Canonical manager identities come from Rasad's curated shared catalog.
 
 // Aggregates all funds by manager group. Merges entities with the same brand
 // (e.g. سبدگردان کاریزما + مشاور سرمایه‌گذاری کاریزما → گروه کاریزما).
@@ -969,9 +1429,9 @@ export function computeManagers(funds, endISO) {
   const groups = new Map() // core → { entityTypes: Set, funds[] }
 
   for (const f of funds) {
-    const { core, canonicalKey, entityType } = splitManagerName(f.manager)
+    const { core, canonicalKey, entityType, displayName, registered } = splitManagerName(f.manager)
     if (!canonicalKey) continue
-    if (!groups.has(canonicalKey)) groups.set(canonicalKey, { core, entityTypes: new Set(), funds: [] })
+    if (!groups.has(canonicalKey)) groups.set(canonicalKey, { core, displayName, registered, entityTypes: new Set(), funds: [] })
     const g = groups.get(canonicalKey)
     g.entityTypes.add(entityType)
     g.funds.push(f)
@@ -994,7 +1454,7 @@ export function computeManagers(funds, endISO) {
       const types = [...g.entityTypes].filter(Boolean)
       const multiType = types.length > 1
 
-      const displayName = multiType
+      const displayName = g.registered ? g.displayName : multiType
         ? `گروه ${core}`
         : types.length === 1
           ? `${ENTITY_LABEL[types[0]] ?? types[0]} ${core}`.trim()
@@ -1006,8 +1466,8 @@ export function computeManagers(funds, endISO) {
       // Money flow over the period (billion toman)
       let flowBT = 0
       for (const f of g.funds) {
-        if (Number.isFinite(f.unitsStart) && f.navRet > 0)
-          flowBT += (f.units - f.unitsStart) * f.navRet / 1e10
+        const fundFlow = estimateFundFlowRial(f)
+        if (Number.isFinite(fundFlow)) flowBT += fundFlow / 1e10
       }
       const startAumBT = aumBT - flowBT
       const flowPct = startAumBT > 0.1 ? (flowBT / startAumBT) * 100 : null
@@ -1030,7 +1490,6 @@ export function computeManagers(funds, endISO) {
         funds: g.funds,
       }
     })
-    .filter((m) => m.aumBT > 0)
     .sort((a, b) => b.aumBT - a.aumBT)
 }
 
@@ -1071,11 +1530,9 @@ export function computeMarketing(funds, typeId) {
 
   // Per-fund: flow and implied start AUM
   const enriched = catFunds.map((f) => {
-    const flowRial =
-      Number.isFinite(f.unitsStart) && f.navRet > 0
-        ? (f.units - f.unitsStart) * f.navRet
-        : 0
-    const startAumRial = Math.max(0, (f.sizeRial || 0) - flowRial)
+    const estimatedFlow = estimateFundFlowRial(f)
+    const flowRial = Number.isFinite(estimatedFlow) ? estimatedFlow : null
+    const startAumRial = f.sizeStartRial > 0 ? f.sizeStartRial : null
     return { ...f, flowRial, startAumRial }
   })
 
@@ -1099,12 +1556,12 @@ export function computeMarketing(funds, typeId) {
     return {
       ...f,
       marketSharePct,
-      flowBT: f.flowRial / 1e10,
-      expectedFlowBT: expectedFlowRial / 1e10,
-      deltaAbsBT: deltaRial / 1e10,
-      relativePerf,
-      marketingLevel: level,
-      marketingScore: level?.score ?? 0,
+      flowBT: f.flowRial == null ? null : f.flowRial / 1e10,
+      expectedFlowBT: f.flowRial == null || f.startAumRial == null ? null : expectedFlowRial / 1e10,
+      deltaAbsBT: f.flowRial == null || f.startAumRial == null ? null : deltaRial / 1e10,
+      relativePerf: f.flowRial == null || f.startAumRial == null ? null : relativePerf,
+      marketingLevel: f.flowRial == null || f.startAumRial == null ? null : level,
+      marketingScore: f.flowRial == null || f.startAumRial == null ? null : level?.score ?? 0,
     }
   })
 }
@@ -1114,12 +1571,20 @@ export function computeMarketing(funds, typeId) {
 export function splitFixedIncome(funds) {
   const fi = funds.filter((f) => f.type === 4)
   return {
-    etfDividend:         fi.filter((f) =>  f.isETF && f.dividendDays > 0),
-    etfAccumulating:     fi.filter((f) =>  f.isETF && f.dividendDays <= 0),
-    issuanceDividend:    fi.filter((f) => !f.isETF && f.dividendDays > 0),
-    issuanceAccumulating:fi.filter((f) => !f.isETF && f.dividendDays <= 0),
+    etfDividend:          fi.filter((f) => f.tradeMethod === TRADE_METHOD.ETF && f.dividendDays > 0),
+    etfAccumulating:      fi.filter((f) => f.tradeMethod === TRADE_METHOD.ETF && f.dividendDays <= 0),
+    issuanceDividend:     fi.filter((f) => f.tradeMethod === TRADE_METHOD.ISSUANCE && f.dividendDays > 0),
+    issuanceAccumulating: fi.filter((f) => f.tradeMethod === TRADE_METHOD.ISSUANCE && f.dividendDays <= 0),
+    unverified:            fi.filter((f) => f.tradeMethod === TRADE_METHOD.UNVERIFIED),
   }
 }
+
+export const cashflowKind = (fund) => Number(fund?.dividendDays) > 0 ? 'dividend' : 'accumulating'
+
+export const cashflowKindLabel = (fund) =>
+  cashflowKind(fund) === 'dividend' ? 'تقسیم سودی' : 'جمع شونده'
+
+export const comparableGroupKey = (fund) => `${fund?.type ?? 'unknown'}:${cashflowKind(fund)}`
 
 // ── AUM Segmentation (بخشبندی صندوق‌ها) ─────────────────────────────────────
 // Divides funds of a given type into 7 AUM-based segments (Seg1=smallest, Seg7=largest)
@@ -1188,38 +1653,63 @@ export function computeSegmentation(funds, typeId) {
 // ── Rankings (رتبه‌بندی بازدهی و AUM) ────────────────────────────────────────
 // mode: 'return' | 'aum'
 // Returns rows sorted by rank asc, each with: rank, priorRank, rankChange, value
-export function computeRankings(currentFunds, priorFunds, typeId, mode) {
+export function computeRankings(currentFunds, priorFunds, typeId, mode, options = {}) {
+  const extraFilter = typeof options.filter === 'function' ? options.filter : () => true
   const filter = (arr) =>
     typeId === 0
-      ? arr
-      : arr.filter((f) => f.type === typeId)
+      ? arr.filter(extraFilter)
+      : arr.filter((f) => f.type === typeId && extraFilter(f))
 
   const getValue =
     mode === 'return'
       ? (f) => (Number.isFinite(f.rangeReturn) && Math.abs(f.rangeReturn) < 10000 ? f.rangeReturn : null)
-      : (f) => (f.navRet > 0 && f.units > 0 ? f.navRet * f.units : null)
+      : (f) => (f.sizeRial > 0 ? f.sizeRial : null)
 
-  const rank = (arr) =>
-    [...filter(arr)]
+  const rank = (arr) => {
+    const groups = new Map()
+    filter(arr)
       .filter((f) => getValue(f) != null)
-      .sort((a, b) => getValue(b) - getValue(a))
-      .map((f, i) => ({ regNo: f.regNo, rank: i + 1 }))
+      .forEach((f) => {
+        const key = comparableGroupKey(f)
+        if (!groups.has(key)) groups.set(key, [])
+        groups.get(key).push(f)
+      })
+
+    const rankedGroups = typeId === 0 ? [...groups.values()] : [filter(arr).filter((f) => getValue(f) != null)]
+    return rankedGroups.flatMap((group) =>
+      group
+        .sort((a, b) => getValue(b) - getValue(a))
+        .map((f, i) => ({ fundKey: fundIdentityKey(f), rank: i + 1, total: group.length }))
+    )
+  }
 
   const currRanked = rank(currentFunds)
-  const priorRankMap = new Map(rank(priorFunds).map((r) => [r.regNo, r.rank]))
-  const currRankMap  = new Map(currRanked.map((r) => [r.regNo, r.rank]))
+  const priorRankMap = new Map(rank(priorFunds).map((r) => [r.fundKey, r]))
 
-  const currById = new Map(filter(currentFunds).map((f) => [f.regNo, f]))
+  const currById = new Map(filter(currentFunds).map((f) => [fundIdentityKey(f), f]))
 
-  return currRanked.map(({ regNo, rank: r }) => {
-    const f = currById.get(regNo)
-    const priorRank = priorRankMap.get(regNo) ?? null
+  const rankedRows = currRanked.map(({ fundKey, rank: r, total }) => {
+    const f = currById.get(fundKey)
+    const priorRank = priorRankMap.get(fundKey)?.rank ?? null
     return {
       ...f,
       rank: r,
+      totalRanked: total,
       value: getValue(f),
       priorRank,
       rankChange: priorRank != null ? priorRank - r : null,
     }
   })
+  const rankedKeys = new Set(currRanked.map((row) => row.fundKey))
+  const unrankedRows = filter(currentFunds)
+    .filter((fund) => !rankedKeys.has(fundIdentityKey(fund)))
+    .map((fund) => ({
+      ...fund,
+      rank: null,
+      totalRanked: currRanked.length,
+      value: null,
+      priorRank: priorRankMap.get(fundIdentityKey(fund))?.rank ?? null,
+      rankChange: null,
+    }))
+  return [...rankedRows, ...unrankedRows]
 }

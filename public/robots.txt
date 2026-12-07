@@ -3,5 +3,7 @@ Allow: /
 Disallow: /admin/
 Disallow: /api/
 Disallow: /triggers
+Disallow: /tsetmc/
+Disallow: /fipiran/
 
 Sitemap: https://ra100.ir/sitemap.xml

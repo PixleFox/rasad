@@ -3,8 +3,8 @@ import { useEffect, useState } from 'react'
 let cachedRate = null
 let inflight = null
 
-const loadRate = () => {
-  if (cachedRate) return Promise.resolve(cachedRate)
+const loadRate = (force = false) => {
+  if (cachedRate && !force) return Promise.resolve(cachedRate)
   if (!inflight) {
     inflight = fetch('/api/exchange-rate')
       .then((response) => {
@@ -22,7 +22,10 @@ export function useExchangeRate() {
   useEffect(() => {
     let active = true
     loadRate().then((data) => active && setRate(data)).catch(() => {})
-    return () => { active = false }
+    const timer = window.setInterval(() => {
+      loadRate(true).then((data) => active && setRate(data)).catch(() => {})
+    }, 60 * 60 * 1000)
+    return () => { active = false; window.clearInterval(timer) }
   }, [])
   return rate
 }

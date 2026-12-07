@@ -10,3 +10,9 @@ __pycache__/
 Thumbs.db
 key
 key.pub
+var/gold-portfolios/
+outputs/
+
+# Generated TSETMC holder history
+var/fund-holders.sqlite*
+public/fund-holders-data/

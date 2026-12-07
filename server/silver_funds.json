@@ -1,0 +1,20 @@
+[
+  {"id":"11967","symbol":"سیگلو","name":"کالای آشنای یک","assetKind":"silver","codalSearch":"زرفام","codalSymbol":"زرفام","attachmentLabel":"سیگلو","requireAttachmentLabel":true},
+  {"id":"11772","symbol":"نقرین","name":"کالای نوویرا یک","assetKind":"silver","codalSearch":"نهال","codalSymbol":"نهال","attachmentLabel":"نقرین","requireAttachmentLabel":true,"allowInMonthReport":true},
+  {"id":"12452","symbol":"یاس","name":"کالای ترنج یک","assetKind":"silver","codalSearch":"رز ترنج","codalSymbol":"رز ترنج","attachmentIndex":1},
+  {"id":"12501","symbol":"سیلور","name":"بازده نقره نوا","assetKind":"silver"},
+  {"id":"12394","symbol":"پلاتا","name":"صندوق س. کالای کیمیا1 (پلاتا)","assetKind":"silver","codalSearch":"امرالد","codalSymbol":"امرالد","attachmentLabel":"پلاتا","requireAttachmentLabel":true},
+  {"id":"10864","symbol":"نقرفام","name":"کالای تابان تمدن یک","assetKind":"silver","codalSearch":"کالایی تابان تمدن","codalSymbol":"کالایی تابان تمدن","attachmentIndex":1,"allowInMonthReport":true,"minSilverAssetPct":50},
+  {"id":"12332","symbol":"سیان","name":"کالای دیبای معیار یک","assetKind":"silver","codalSearch":"لیان","codalSymbol":"لیان","attachmentLabel":"سیان","requireAttachmentLabel":true},
+  {"id":"12502","symbol":"سیمین","name":"نقره سیمین هوبر","assetKind":"silver"},
+  {"id":"11856","symbol":"نقران","name":"کالای کهربا یک","assetKind":"silver","codalSearch":"کهربا","codalSymbol":"کهربا","attachmentLabel":"نقران","requireAttachmentLabel":true},
+  {"id":"12458","symbol":"نقرآمد","name":"کالای کارآمد یک","assetKind":"silver","codalSearch":"زرگر","codalSymbol":"زرگر","attachmentLabel":"نقرآمد","requireAttachmentLabel":true},
+  {"id":"11509","symbol":"نقرسا","name":"کالای پارسیان یک","assetKind":"silver","codalSearch":"طلا","codalSymbol":"طلا","attachmentLabel":"نقرسا","requireAttachmentLabel":true},
+  {"id":"12476","symbol":"نقراتی","name":"صندوق سرمایه گذاری کالایی نقراتی","assetKind":"silver","codalSearch":"رزگلد","codalSymbol":"رزگلد","attachmentIndex":0,"minSilverAssetPct":50},
+  {"id":"11899","symbol":"نقراط","name":"صندوق س.کالای آگاه (نقراط)","assetKind":"silver","codalSearch":"مثقال","codalSymbol":"مثقال","attachmentLabel":"نقراط","requireAttachmentLabel":true},
+  {"id":"12465","symbol":"سیلوا","name":"کالای پاداش یک","assetKind":"silver","codalSearch":"گلدا","codalSymbol":"گلدا","attachmentLabel":"سیلوا","requireAttachmentLabel":true},
+  {"id":"12358","symbol":"نقرابی","name":"کالای کهکشان فیروزه یک","assetKind":"silver","codalSearch":"آتش","codalSymbol":"آتش","attachmentLabel":"نقرابی","requireAttachmentLabel":true},
+  {"id":"12043","symbol":"نقرا","name":"کالای دنای زاگرس یک","assetKind":"silver","codalSearch":"جواهر","codalSymbol":"جواهر","attachmentLabel":"نقرا","requireAttachmentLabel":true},
+  {"id":"12378","symbol":"نقرما","name":"کالای درفش دماوند یک","assetKind":"silver","codalSearch":"قیراط","codalSymbol":"قیراط","attachmentLabel":"نقرما","requireAttachmentLabel":true},
+  {"id":"12359","symbol":"سیوان","name":"کالای ویستا یک","assetKind":"silver","codalSearch":"زروان","codalSymbol":"زروان","attachmentLabel":"سیوان","requireAttachmentLabel":true}
+]

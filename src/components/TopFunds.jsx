@@ -1,5 +1,6 @@
 import { motion } from 'framer-motion'
 import { useState, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import DatePickerNS from 'react-multi-date-picker'
 import persianNS from 'react-date-object/calendars/persian'
 import persianFaNS from 'react-date-object/locales/persian_fa'
@@ -20,6 +21,8 @@ import {
   todayISO,
   monthsBeforeISO,
   dateToISO,
+  fundIdentityKey,
+  fundPagePath,
 } from '../lib/fipiran'
 
 // react-multi-date-picker DateObject → timezone-safe ISO string
@@ -59,13 +62,13 @@ export default function TopFunds() {
     }
   }, [startISO, endISO])
 
-  const rows = topByRange(funds, activeType, 10)
+  const rows = topByRange(funds, activeType, 10).slice(0, 5)
 
   const pickerInputClass =
     'bg-surface/70 border border-neon-cyan/20 rounded-lg px-3 py-2 text-sm text-text-primary font-dana cursor-pointer hover:border-neon-cyan/40 focus:border-neon-cyan/60 focus:outline-none transition-colors duration-200 w-32 text-center'
 
   return (
-    <section id="funds" className="relative py-24 px-4 overflow-hidden">
+    <section id="funds" className="relative overflow-hidden px-4 py-16 sm:py-20">
       {/* Background */}
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute bottom-0 right-1/4 w-[400px] h-[300px] bg-neon-cyan/5 blur-[100px] rounded-full" />
@@ -88,13 +91,13 @@ export default function TopFunds() {
           initial={{ opacity: 0, y: 30 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="flex flex-col lg:flex-row lg:items-end justify-between gap-6 mb-8"
+          className="mb-7 flex flex-col gap-5"
         >
           <div>
             <div className="inline-flex items-center gap-2 mb-3 px-4 py-1.5 rounded-full border border-neon-gold/30 bg-neon-gold/5">
               <span className="w-1.5 h-1.5 rounded-full bg-neon-gold animate-pulse" />
               <span className="text-neon-gold text-sm font-dana" style={{ fontWeight: 600 }}>
-                داده‌ی زنده فیپیران
+                آخرین داده رسمی فیپیران
               </span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-dana text-white" style={{ fontWeight: 900 }}>
@@ -111,7 +114,7 @@ export default function TopFunds() {
                 </span>
               ) : (
                 <>
-                  ۱۰ صندوق برتر هر دسته بر اساس بازدهی در بازه‌ی انتخابی
+                  ۵ صندوق برتر هر دسته بر اساس بازدهی در بازه‌ی انتخابی
                   {startDate && endDate && (
                     <span className="text-text-muted/70">
                       {' '}— از {toJalali(startDate)} تا {toJalali(endDate)}
@@ -123,7 +126,7 @@ export default function TopFunds() {
           </div>
 
           {/* Shamsi range pickers */}
-          <div className="flex items-end gap-3">
+          <div className="ml-auto flex w-fit items-end gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3">
             <div className="flex flex-col gap-1">
               <label className="text-text-muted text-xs font-dana" style={{ fontWeight: 600 }}>
                 از تاریخ
@@ -165,13 +168,13 @@ export default function TopFunds() {
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
-          className="flex flex-wrap gap-2 mb-6"
+          className="no-scrollbar -mx-4 mb-6 flex gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:px-0"
         >
           {CATEGORIES.map((cat) => (
             <button
               key={cat.id}
               onClick={() => setActiveType(cat.id)}
-              className={`px-4 py-1.5 rounded-lg text-sm font-dana cursor-pointer transition-all duration-200 ${
+              className={`shrink-0 px-4 py-2 rounded-xl text-sm font-dana cursor-pointer transition-all duration-200 ${
                 activeType === cat.id
                   ? 'bg-neon-cyan text-space shadow-neon-cyan'
                   : 'bg-surface/60 text-text-muted border border-neon-cyan/10 hover:border-neon-cyan/30 hover:text-text-primary'
@@ -230,7 +233,7 @@ export default function TopFunds() {
           ) : (
             rows.map((fund, i) => (
               <motion.div
-                key={fund.regNo}
+                key={fundIdentityKey(fund)}
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: i * 0.04 }}
@@ -264,12 +267,14 @@ export default function TopFunds() {
 
                 {/* Name + manager */}
                 <div className="col-span-5 sm:col-span-4 flex flex-col gap-0.5 min-w-0">
-                  <span
+                  <Link
+                    to={fundPagePath(fund)}
+                    state={{ fund }}
                     className="text-text-primary text-sm font-dana group-hover:text-neon-cyan transition-colors duration-200 truncate"
                     style={{ fontWeight: 900 }}
                   >
                     {fund.name}
-                  </span>
+                  </Link>
                   <span className="text-text-muted text-xs font-dana truncate" style={{ fontWeight: 600 }}>
                     {fund.manager}
                   </span>
@@ -326,8 +331,17 @@ export default function TopFunds() {
 
         {/* Note */}
         <p className="text-center text-text-muted text-xs font-dana mt-4" style={{ fontWeight: 600 }}>
-          منبع: فیپیران · بازدهی بر اساس تغییر NAV ابطال در بازه‌ی انتخابی محاسبه شده است.
+          منابع: فیپیران و محاسبه رصد · بازدهی بر اساس تغییر NAV ابطال در بازه‌ی انتخابی محاسبه شده است.
         </p>
+        <div className="mt-6 flex justify-center">
+          <Link
+            to="/ranking/"
+            className="rounded-xl border border-neon-cyan/25 bg-neon-cyan/[0.06] px-6 py-3 text-sm text-neon-cyan transition hover:border-neon-cyan/55 hover:bg-neon-cyan/10"
+            style={{ fontWeight: 900 }}
+          >
+            مشاهده رتبه‌بندی کامل صندوق‌ها
+          </Link>
+        </div>
       </div>
     </section>
   )
@@ -336,7 +350,7 @@ export default function TopFunds() {
 function TableSkeleton() {
   return (
     <div>
-      {Array.from({ length: 10 }).map((_, i) => (
+      {Array.from({ length: 5 }).map((_, i) => (
         <div
           key={i}
           className="grid grid-cols-12 items-center px-4 sm:px-6 py-4 border-b border-neon-cyan/5 last:border-0"

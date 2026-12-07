@@ -1,4 +1,5 @@
 # Install with: crontab server/rasad-fipiran.cron
 # Runs at 00:00, 09:00 and 14:00 Iran time and refreshes the latest week.
 CRON_TZ=Asia/Tehran
-0 0,9,14 * * * cd /opt/rasad && /usr/bin/python3 server/update_fipiran_data.py --days 7 --refresh >> /var/log/rasad-fipiran.log 2>&1
+RASAD_DATABASE_URL=postgresql:///rasad
+0 0,9,14 * * * www-data cd /opt/rasad && /usr/bin/python3 run_data_job.py --job fipiran --dataset fipiran_snapshot -- /usr/bin/python3 update_fipiran_data.py --days 7 --refresh >> /var/log/rasad-fipiran.log 2>&1

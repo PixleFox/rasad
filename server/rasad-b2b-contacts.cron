@@ -1,0 +1,4 @@
+CRON_TZ=Asia/Tehran
+29 4 1-5 * * root /usr/bin/flock -n /run/lock/rasad-b2b-contacts /usr/bin/python3 /opt/rasad/refresh_b2b_contacts.py --shard $(date +\%e) >> /var/log/rasad-b2b-contacts.log 2>&1
+53 4 1 * * root CODAL_REQUEST_LIMIT=17 CODAL_REQUEST_MIN_INTERVAL=4 /usr/bin/python3 /opt/rasad/refresh_b2b_issuers.py --refresh-catalog --recent-days 46 --feed-shard 1 >> /var/log/rasad-b2b-issuers.log 2>&1
+53 4 2-5 * * root CODAL_REQUEST_LIMIT=17 CODAL_REQUEST_MIN_INTERVAL=4 /usr/bin/python3 /opt/rasad/refresh_b2b_issuers.py --recent-days 46 --feed-shard $(date +\%e) >> /var/log/rasad-b2b-issuers.log 2>&1

@@ -1,9 +1,10 @@
 import { useState, useMemo, useEffect, useCallback } from 'react'
+import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import FundsPageLayout from '../components/FundsPageLayout'
 import FundsTable from '../components/FundsTable'
 import { useRangeFunds } from '../hooks/useRangeFunds'
-import { computeMarketing, computeSegmentation, MARKETING_LEVELS, fetchTsetmcQuality, fetchCodalNews, computeBoardQualityScore, faNum, fmtSize } from '../lib/fipiran'
+import { computeMarketing, computeSegmentation, MARKETING_LEVELS, fetchTsetmcQuality, fetchCodalNews, computeBoardQualityScore, faNum, fmtSize, fundIdentityKey, fundMarketingPath } from '../lib/fipiran'
 
 const TABS = [
   { id: 0,  label: 'همه صندوق‌ها' },
@@ -15,6 +16,16 @@ const TABS = [
   { id: 23, label: 'شاخصی' },
   { id: 21, label: 'بخشی' },
 ]
+
+const FLOW_CATEGORY_BY_TAB = {
+  4: 'fixedIncome',
+  5: 'commodity',
+  6: 'equity',
+  7: 'mixed',
+  21: 'sector',
+  22: 'leveraged',
+  23: 'index',
+}
 
 const VIEW_TABS = [
   { id: 'marketing',     label: 'مارکتینگ' },
@@ -174,7 +185,7 @@ function BoardQualityTable({ funds, qData }) {
                 {/* نام صندوق */}
                 <td className="px-3 py-2.5 text-right">
                   <div className="flex flex-col gap-0.5 min-w-[120px]">
-                    <span className="text-text-primary text-xs" style={{ fontWeight: 800 }}>{f.name}</span>
+                    <Link to={fundMarketingPath(f)} state={{ fund: f }} className="text-text-primary text-xs hover:text-neon-cyan" style={{ fontWeight: 800 }}>{f.name}</Link>
                     {f.symbol && (
                       <span className="text-neon-cyan text-[0.6rem]" style={{ fontWeight: 600, opacity: 0.7 }}>{f.symbol}</span>
                     )}
@@ -463,10 +474,10 @@ function SegmentCard({ seg }) {
       {open && (
         <div className="border-t border-white/5 px-4 py-2 flex flex-col gap-1">
           {seg.funds.map((f) => (
-            <div key={f.regNo} className="flex items-center gap-3 py-1.5 border-b border-white/4 last:border-0">
-              <span className="flex-1 text-sm font-dana text-text-primary truncate" style={{ fontWeight: 700 }}>
+            <div key={fundIdentityKey(f)} className="flex items-center gap-3 py-1.5 border-b border-white/4 last:border-0">
+              <Link to={fundMarketingPath(f)} state={{ fund: f }} className="flex-1 truncate text-sm text-text-primary hover:text-neon-cyan font-dana" style={{ fontWeight: 700 }}>
                 {f.name}
-              </span>
+              </Link>
               {f.symbol && (
                 <span
                   className="text-xs font-dana text-neon-cyan px-1.5 py-0.5 rounded shrink-0"
@@ -1145,18 +1156,36 @@ function QualityView({ funds, tabId, setTabId, loading: fundsLoading }) {
 }
 
 export default function Marketing() {
-  const { funds, startDate, endDate, loading, error, startISO, endISO, setStartISO, setEndISO } =
+  const { funds, startDate, endDate, coverage, loading, error, startISO, endISO, setStartISO, setEndISO } =
     useRangeFunds()
   const [view, setView] = useState('marketing')
   const [tabId, setTabId] = useState(6)
+  const [flowTotals, setFlowTotals] = useState(null)
 
   const rows = useMemo(() => computeMarketing(funds, tabId), [funds, tabId])
 
-  // Category-level summary stats
-  const catFlow = useMemo(
-    () => rows.reduce((s, f) => s + (f.flowBT || 0), 0),
-    [rows]
-  )
+  useEffect(() => {
+    let cancelled = false
+    setFlowTotals(null)
+    fetch(`/api/funds/category-flow-history?start=${encodeURIComponent(startISO)}&end=${encodeURIComponent(endISO)}`, { cache: 'no-store' })
+      .then((response) => response.ok ? response.json() : Promise.reject(new Error('flow history unavailable')))
+      .then((payload) => {
+        if (cancelled) return
+        setFlowTotals(Object.fromEntries((payload.categories || []).map((item) => [item.key, Number(item.total)])))
+      })
+      .catch(() => {
+        if (!cancelled) setFlowTotals(null)
+      })
+    return () => { cancelled = true }
+  }, [startISO, endISO])
+
+  // One canonical definition across the site: sum of stored daily flow facts.
+  const catFlow = useMemo(() => {
+    if (!flowTotals) return null
+    if (tabId === 0) return Object.values(flowTotals).reduce((sum, value) => sum + (Number.isFinite(value) ? value : 0), 0)
+    const value = flowTotals[FLOW_CATEGORY_BY_TAB[tabId]]
+    return Number.isFinite(value) ? value : null
+  }, [flowTotals, tabId])
   const bigBangCount = rows.filter((f) => f.marketingLevel?.score >= 4).length
   const unsuccessfulCount = rows.filter((f) => f.marketingLevel?.score === 0).length
 
@@ -1176,7 +1205,14 @@ export default function Marketing() {
       setStartISO={setStartISO}
       setEndISO={setEndISO}
       floatAsset="/assets/Astronut.png"
+      coverage={coverage}
     >
+      <Link to="/marketing/b2b/" className="mb-4 me-2 inline-block rounded-xl border border-cyan-400/25 bg-cyan-400/10 px-4 py-2 text-sm text-cyan-200">
+        داشبورد بازاریابی نهادی
+      </Link>
+      <Link to="/marketing/holders/" className="mb-4 inline-block rounded-xl border border-cyan-400/25 px-4 py-2 text-sm text-cyan-200 hover:bg-cyan-400/10">
+        دارندگان عمده و تغییرات مالکیت صندوق‌ها
+      </Link>
       {/* View switcher */}
       <motion.div
         initial={{ opacity: 0, y: 8 }}
@@ -1293,10 +1329,16 @@ export default function Marketing() {
           {[
             {
               label: 'جریان خالص دسته',
-              value: (catFlow >= 0 ? '+' : '') + faNum(catFlow.toFixed(0)) + ' میلیارد تومان',
-              color: catFlow >= 0 ? '#00FF9D' : '#FF3B6B',
+              value: Number.isFinite(catFlow)
+                ? (catFlow >= 0 ? '+' : '') + faNum(catFlow.toFixed(0)) + ' میلیارد تومان'
+                : '—',
+              color: !Number.isFinite(catFlow) ? '#8A94A6' : catFlow >= 0 ? '#00FF9D' : '#FF3B6B',
             },
-            { label: 'تعداد صندوق', value: faNum(rows.length), color: '#8A94A6' },
+            {
+              label: tabId === 0 ? 'تعداد کل صندوق‌ها' : 'تعداد صندوق',
+              value: faNum(tabId === 0 ? funds.length : rows.length),
+              color: '#8A94A6',
+            },
             { label: 'بوم / بیگ بنگ', value: faNum(bigBangCount), color: '#A78BFA' },
             { label: 'ناموفق', value: faNum(unsuccessfulCount), color: '#FF3B6B' },
           ].map((s) => (
@@ -1330,12 +1372,12 @@ export default function Marketing() {
           onRetry={() => setStartISO((d) => d)}
           emptyText="صندوقی در این دسته یافت نشد."
           goodSortKeys={GOOD_SORT_KEYS}
-          rowKey={(row) => row.regNo}
+          rowKey={(row) => fundIdentityKey(row)}
         />
       </motion.div>
 
       <p className="text-center text-text-muted text-xs font-dana mt-5 leading-relaxed" style={{ fontWeight: 600 }}>
-        منبع: فیپیران · تفاوت = جریان واقعی − جریان مورد انتظار بر اساس سهم بازار ابتدای بازه · میلیارد تومان = میلیارد تومان
+        منابع: فیپیران، TSETMC و محاسبه رصد · تفاوت = جریان واقعی − جریان مورد انتظار بر اساس سهم بازار ابتدای بازه · میلیارد تومان = میلیارد تومان
       </p>
 
       </>)}

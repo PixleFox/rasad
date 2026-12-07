@@ -1,10 +1,32 @@
-import { useState } from 'react'
+import { Fragment, useMemo, useState } from 'react'
 import { ClipboardCheck, Download, LockKeyhole, LogIn, Phone } from 'lucide-react'
+
+const PAGE_LABELS = {
+  '/': 'صفحه اصلی',
+  '/ranking/': 'رتبه‌بندی صندوق‌ها',
+  '/funds/fixed-income/': 'صندوق‌های درآمد ثابت',
+  '/funds/equity/': 'صندوق‌های سهامی',
+  '/funds/mixed/': 'صندوق‌های مختلط',
+  '/funds/leveraged/': 'صندوق‌های اهرمی',
+  '/funds/sector/': 'صندوق‌های بخشی',
+  '/funds/market-maker/': 'صندوق‌های بازارگردانی',
+  '/gold-fund-bubble/': 'حباب صندوق‌های طلا',
+  '/managers/': 'مدیران صندوق‌ها',
+}
+
+const normalizePath = (value) => {
+  const path = String(value || '/')
+  return path === '/' ? path : `/${path.replace(/^\/+|\/+$/g, '')}/`
+}
+
+const sourceLabel = (page) => PAGE_LABELS[normalizePath(page)] || page || 'نامشخص'
 
 export default function AdminLeads() {
   const [credentials, setCredentials] = useState({ username: 'admin', password: '' })
   const [rows, setRows] = useState([])
+  const [exportEvents, setExportEvents] = useState([])
   const [assessments, setAssessments] = useState([])
+  const [expandedPhone, setExpandedPhone] = useState('')
   const [tab, setTab] = useState('phones')
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
@@ -22,7 +44,9 @@ export default function AdminLeads() {
         fetch('/api/risk-assessments/admin', { headers }),
       ])
       if (!leadResponse.ok || !riskResponse.ok) throw new Error('نام کاربری یا رمز اشتباه است.')
-      setRows((await leadResponse.json()).rows || [])
+      const leadPayload = await leadResponse.json()
+      setRows(leadPayload.rows || [])
+      setExportEvents(leadPayload.events || [])
       setAssessments((await riskResponse.json()).rows || [])
       setLoggedIn(true)
     } catch (err) {
@@ -32,9 +56,18 @@ export default function AdminLeads() {
     }
   }
 
+  const eventsByPhone = useMemo(() => exportEvents.reduce((groups, event) => {
+    if (!groups[event.phone]) groups[event.phone] = []
+    groups[event.phone].push(event)
+    return groups
+  }, {}), [exportEvents])
+
   const exportCsv = () => {
     const lines = tab === 'phones'
-      ? [['شماره موبایل', 'تعداد خروجی', 'تاریخ ثبت', 'آخرین خروجی'], ...rows.map((row) => [row.phone, row.export_count, row.created_at, row.last_export_at])]
+      ? [['شماره موبایل', 'تعداد خروجی', 'آخرین صفحه', 'آخرین فایل', 'تاریخ ثبت', 'آخرین خروجی'], ...rows.map((row) => {
+          const latest = eventsByPhone[row.phone]?.[0]
+          return [row.phone, row.export_count, latest?.page, latest?.file_name, row.created_at, row.last_export_at]
+        })]
       : [['نام', 'شماره موبایل', 'سن', 'جنسیت', 'امتیاز', 'کد تیپ', 'عنوان تیپ', 'تاریخ'], ...assessments.map((row) => [row.name, row.phone, row.age, row.gender, row.score, row.profile_code, row.profile_title, row.created_at])]
     const csv = lines.map((line) => line.map((cell) => `"${String(cell || '').replace(/"/g, '""')}"`).join(',')).join('\r\n')
     const url = URL.createObjectURL(new Blob([`\uFEFF${csv}`], { type: 'text/csv;charset=utf-8' }))
@@ -57,7 +90,15 @@ export default function AdminLeads() {
           <div className="overflow-hidden rounded-xl border border-neon-cyan/10 bg-surface/40">
             <div className="flex flex-col gap-3 border-b border-neon-cyan/10 p-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex gap-1 rounded-lg bg-space/70 p-1"><button onClick={() => setTab('phones')} className={`rounded-md px-3 py-2 text-xs ${tab === 'phones' ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-text-muted'}`}>خروجی‌های اکسل ({rows.length})</button><button onClick={() => setTab('risk')} className={`rounded-md px-3 py-2 text-xs ${tab === 'risk' ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-text-muted'}`}>آزمون ریسک ({assessments.length})</button></div><button onClick={exportCsv} className="flex items-center justify-center gap-2 rounded-lg bg-neon-green/10 px-3 py-2 text-xs text-neon-green"><Download size={15} />خروجی اکسل</button></div>
             {tab === 'phones' ? (
-              <div className="overflow-x-auto"><table className="w-full min-w-[620px] text-sm"><thead className="text-text-muted"><tr><th className="p-3 text-right">شماره موبایل</th><th>تعداد خروجی</th><th>تاریخ ثبت</th><th>آخرین خروجی</th></tr></thead><tbody>{rows.map((row) => <tr key={row.phone} className="border-t border-white/5"><td className="p-3 text-right text-white" dir="ltr">{row.phone}</td><td className="text-center">{row.export_count}</td><td className="text-center text-xs text-text-muted">{new Date(row.created_at).toLocaleString('fa-IR')}</td><td className="text-center text-xs text-text-muted">{row.last_export_at ? new Date(row.last_export_at).toLocaleString('fa-IR') : '—'}</td></tr>)}</tbody></table></div>
+              <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-sm"><thead className="text-text-muted"><tr><th className="p-3 text-right">شماره موبایل</th><th>تعداد خروجی</th><th className="text-right">آخرین مبدا خروجی</th><th>تاریخ ثبت</th><th>آخرین خروجی</th><th>جزئیات</th></tr></thead><tbody>{rows.map((row) => {
+                const phoneEvents = eventsByPhone[row.phone] || []
+                const latest = phoneEvents[0]
+                const expanded = expandedPhone === row.phone
+                return <Fragment key={row.phone}>
+                  <tr className="border-t border-white/5"><td className="p-3 text-right text-white" dir="ltr">{row.phone}</td><td className="text-center">{row.export_count}</td><td className="py-3 text-right"><b className="block text-xs text-neon-cyan">{latest ? sourceLabel(latest.page) : '—'}</b>{latest && <span className="mt-1 block font-mono text-[0.65rem] text-text-muted" dir="ltr">{latest.page} · {latest.file_name}</span>}</td><td className="text-center text-xs text-text-muted">{new Date(row.created_at).toLocaleString('fa-IR')}</td><td className="text-center text-xs text-text-muted">{row.last_export_at ? new Date(row.last_export_at).toLocaleString('fa-IR') : '—'}</td><td className="text-center"><button type="button" onClick={() => setExpandedPhone(expanded ? '' : row.phone)} className="rounded-lg border border-neon-cyan/20 px-3 py-2 text-xs text-neon-cyan transition hover:bg-neon-cyan/10">{expanded ? 'بستن' : `مشاهده ${phoneEvents.length} خروجی`}</button></td></tr>
+                  {expanded && <tr className="border-t border-neon-cyan/10 bg-space/60"><td colSpan="6" className="p-4"><div className="grid gap-2">{phoneEvents.map((event) => <div key={event.id} className="grid gap-2 rounded-lg border border-white/5 bg-surface/50 p-3 md:grid-cols-[1.2fr_1fr_1fr] md:items-center"><div><b className="block text-xs text-white">{sourceLabel(event.page)}</b><code className="mt-1 block text-[0.65rem] text-neon-cyan" dir="ltr">{event.page}</code></div><div><span className="block text-[0.65rem] text-text-muted">نام فایل</span><code className="text-xs text-white" dir="ltr">{event.file_name}</code></div><div><span className="block text-[0.65rem] text-text-muted">زمان خروجی</span><span className="text-xs text-white">{new Date(event.exported_at).toLocaleString('fa-IR')}</span></div></div>)}</div></td></tr>}
+                </Fragment>
+              })}</tbody></table></div>
             ) : (
               <div className="overflow-x-auto"><table className="w-full min-w-[860px] text-sm"><thead className="text-text-muted"><tr><th className="p-3 text-right">نام</th><th>موبایل</th><th>سن</th><th>جنسیت</th><th>امتیاز</th><th>تیپ</th><th>تاریخ</th></tr></thead><tbody>{assessments.map((row) => <tr key={row.id} className="border-t border-white/5"><td className="p-3 text-right text-white">{row.name}</td><td className="text-center" dir="ltr">{row.phone}</td><td className="text-center">{row.age}</td><td className="text-center">{row.gender}</td><td className="text-center text-neon-green" style={{ fontWeight: 900 }}>{row.score}</td><td className="text-center"><span className="text-neon-cyan">{row.profile_code}</span> · {row.profile_title}</td><td className="text-center text-xs text-text-muted">{new Date(row.created_at).toLocaleString('fa-IR')}</td></tr>)}</tbody></table></div>
             )}

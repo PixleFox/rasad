@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { Download, Search, ChevronDown, ChevronUp, Settings2, Eye, EyeOff, GripVertical, RotateCcw, X } from 'lucide-react'
+import { Download, FileImage, Search, ChevronDown, ChevronUp, Columns3, Eye, EyeOff, GripVertical, RotateCcw, X } from 'lucide-react'
 import { useLocation, useSearchParams } from 'react-router-dom'
-import { exportRowsToCsv } from '../lib/tableExport'
+import { exportRowsToCsv, exportRowsToPng } from '../lib/tableExport'
 import PhoneCaptureModal from './PhoneCaptureModal'
 import { getSavedExportPhone, recordExportLead, saveExportPhone } from '../lib/exportLeads'
+import { fundPagePath } from '../lib/fipiran'
+import { normalizeFundWebsiteUrl } from '../lib/fundWebsite'
 
 const MEDAL = {
   0: { icon: '🏆', color: '#FFD700', shadow: '#FFD70060' },
@@ -11,8 +13,29 @@ const MEDAL = {
   2: { icon: '🥉', color: '#CD7F32', shadow: '#CD7F3260' },
 }
 
-const CUSTOMIZER_TUTORIAL_KEY = 'rasad:table-customizer-tutorial:seen'
+const CUSTOMIZER_TUTORIAL_KEY = 'rasad:table-customizer-tutorial:v2:seen'
 let customizerTutorialTimerActive = false
+
+function ColumnHeaderLabel({ column }) {
+  const label = String(column.label || '')
+  const unitMatch = label.match(/^(.*?)\s*\((میلیارد تومان)\)$/)
+  return (
+    <span className="inline-flex items-center justify-center gap-1">
+      <span className={unitMatch ? 'flex flex-col items-center gap-0.5' : (label === 'شاخص رصد' ? 'whitespace-nowrap' : '')}>
+        <span>{unitMatch ? unitMatch[1] : label}</span>
+        {unitMatch && <small className="whitespace-nowrap text-[0.55rem] leading-4 text-text-muted/65">{unitMatch[2]}</small>}
+      </span>
+      {column.headerHelp && (
+        <span className="group relative inline-grid h-4 w-4 shrink-0 cursor-help place-items-center rounded-full border border-neon-cyan/35 text-[0.58rem] text-neon-cyan">
+          i
+          <span className="pointer-events-none absolute left-1/2 top-full z-50 mt-2 hidden w-52 -translate-x-1/2 rounded-lg border border-white/10 bg-[#07111d] px-2.5 py-2 text-right text-[0.62rem] leading-5 text-text-primary shadow-xl group-hover:block">
+            {column.headerHelp}
+          </span>
+        </span>
+      )}
+    </span>
+  )
+}
 
 // Generic dark-neon data table.
 // columns: [{ key, label, align?, sortVal?(row), render(row), thClass?, tdClass? }]
@@ -28,7 +51,8 @@ export default function FundsTable({
   onRetry,
   emptyText,
   goodSortKeys = ['score', 'return', 'size', 'reserve'],
-  rowKey = (row, i) => row.regNo ?? row.id ?? i,
+  medalSortKeys = ['score', 'return', 'rangeReturn', 'rasadScore'],
+  rowKey = (row, i) => row.fundKey ?? row.id ?? row.regNo ?? i,
   rankField = null, // when set: rank cell shows row[rankField]; medals from row[rankField] value
   exportFileName = 'funds-table',
   exportEnabled = true,
@@ -36,6 +60,9 @@ export default function FundsTable({
   searchPlaceholder = 'جستجو در جدول...',
   customizeColumns = true,
   defaultHiddenColumnKeys = [],
+  pngColumns = null,
+  pngTitle = '۱۰ رتبه اول جدول',
+  pngSubtitle = 'دارایی و بازدهی در بازه انتخابی',
 }) {
   const [sortKey, setSortKey] = useState(defaultSortKey ?? null)
   const [sortDir, setSortDir] = useState(defaultSortDir)
@@ -44,6 +71,7 @@ export default function FundsTable({
   const [query, setQuery] = useState(() => searchParams.get('q') || '')
   const [phoneModalOpen, setPhoneModalOpen] = useState(false)
   const [exportBusy, setExportBusy] = useState(false)
+  const [pngBusy, setPngBusy] = useState(false)
   const [customizerOpen, setCustomizerOpen] = useState(false)
   const [columnPrefs, setColumnPrefs] = useState(null)
   const [draggedKey, setDraggedKey] = useState(null)
@@ -54,17 +82,28 @@ export default function FundsTable({
       const r = row[rankField]
       return r >= 1 && r <= 3 ? MEDAL[r - 1] : null
     }
-    return goodSortKeys.includes(sortKey) && sortDir === 'desc' ? MEDAL[i] : null
+    return medalSortKeys.includes(sortKey) && sortDir === 'desc' ? MEDAL[i] : null
   }
   const getRankNum = (row, i) => (rankField != null ? row[rankField] : i + 1)
   // subtle row tint for top-3 when rankField is active
   const getRowStyle = (row) => {
-    if (row.isNew) return { background: 'rgba(0,255,157,0.055)', boxShadow: 'inset -3px 0 #00FF9D' }
+    if (row.isNew) {
+      return {
+        background: 'linear-gradient(90deg, rgba(0,255,157,0.16), rgba(0,212,255,0.055))',
+        boxShadow: 'inset -4px 0 #00FF9D, 0 0 0 1px rgba(0,255,157,0.14)',
+      }
+    }
     if (rankField == null) return {}
     const tints = ['rgba(255,215,0,0.04)', 'rgba(192,192,192,0.03)', 'rgba(205,127,50,0.03)']
     return row[rankField] >= 1 && row[rankField] <= 3
       ? { background: tints[row[rankField] - 1] }
       : {}
+  }
+  const isFundRow = (row) => row && (row.type != null || row.fundType != null) && (row.regNo || row.insCode || row.symbol || row.smallSymbolName || row.name)
+  const openFundRow = (row, event) => {
+    if (!isFundRow(row)) return
+    if (event?.target?.closest?.('a,button,input,select,textarea,[role="button"]')) return
+    window.location.assign(fundPagePath(row))
   }
 
   // Rank column injected as first column
@@ -74,7 +113,7 @@ export default function FundsTable({
     thClass: 'w-10',
     render: (row, i) => (
       <div className="flex flex-col items-center gap-1">
-        {row.isNew && <span className="whitespace-nowrap rounded bg-neon-green/15 px-1 py-0.5 text-[0.55rem] text-neon-green" title="کمتر از ۳۰ روز از تأسیس">تازه‌تأسیس</span>}
+        {row.isNew && <span className="whitespace-nowrap rounded bg-neon-green/20 px-1.5 py-0.5 text-[0.55rem] text-neon-green ring-1 ring-neon-green/25" title="کمتر از ۴۵ روز از تأسیس">تازه‌تأسیس</span>}
         <RankCell rank={getRankNum(row, i)} medal={getMedal(row, i)} />
       </div>
     ),
@@ -85,7 +124,7 @@ export default function FundsTable({
   const columnKeySignature = allColumns.map((col) => col.key).join('|')
   const defaultHiddenSignature = defaultHiddenColumnKeys.join('|')
   const customizerEnabled = customizeColumns && location.pathname !== '/'
-  const storageKey = `rasad:table-columns:${location.pathname}:${exportFileName}:${columnKeySignature}`
+  const storageKey = `rasad:table-columns:v4:${location.pathname}:${exportFileName}:${columnKeySignature}`
   const markTutorialSeen = () => {
     setTutorialOpen(false)
     try {
@@ -97,7 +136,16 @@ export default function FundsTable({
 
   const buildDefaultPrefs = () => {
     const hidden = new Set(defaultHiddenColumnKeys)
-    return allColumns.map((col) => ({ key: col.key, visible: !hidden.has(col.key) }))
+    const priority = ['__rank', 'name', 'symbol', 'return', 'rangeReturn', 'value', 'score', 'rasadScore', 'size', 'aum']
+    const defaultVisible = []
+    priority.forEach((key) => {
+      if (defaultVisible.length < 9 && allColumns.some((col) => col.key === key) && !hidden.has(key)) defaultVisible.push(key)
+    })
+    allColumns.forEach((col) => {
+      if (defaultVisible.length < 9 && !hidden.has(col.key) && !defaultVisible.includes(col.key)) defaultVisible.push(col.key)
+    })
+    const visible = new Set(defaultVisible)
+    return allColumns.map((col) => ({ key: col.key, visible: visible.has(col.key) }))
   }
   const reconcilePrefs = (savedPrefs) => {
     const defaults = buildDefaultPrefs()
@@ -152,7 +200,7 @@ export default function FundsTable({
       } finally {
         customizerTutorialTimerActive = false
       }
-    }, 10000)
+    }, 2500)
     return () => {
       window.clearTimeout(timer)
       customizerTutorialTimerActive = false
@@ -259,6 +307,47 @@ export default function FundsTable({
     if (savedPhone) finishExport(savedPhone)
     else setPhoneModalOpen(true)
   }
+  const handlePngExport = async () => {
+    if (!canExport || pngBusy) return
+    setPngBusy(true)
+    try {
+      const nameColumn = allColumns.find((column) => column.key === 'name')
+      const sizeColumn = allColumns.find((column) => ['size', 'aum'].includes(column.key))
+      const returnColumn = allColumns.find((column) => ['return', 'rangeReturn'].includes(column.key) || /بازدهی/.test(String(column.label || '')))
+      const oneDecimalPercent = (value) => Number.isFinite(Number(value))
+        ? `${Number(value).toLocaleString('fa-IR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}٪`
+        : null
+      const defaultPngColumns = [
+        { key: '__rank', label: 'رتبه', exportValue: (row, index) => getRankNum(row, index) },
+        { key: 'name', label: 'نام صندوق', exportValue: (row, index) => nameColumn?.exportValue?.(row, index) ?? row.name ?? row.fundName },
+        {
+          key: 'aum',
+          label: 'دارایی تحت مدیریت (میلیارد تومان)',
+          exportValue: (row, index) => {
+            const rial = Number(row.sizeRial ?? row.aum)
+            if (Number.isFinite(rial) && rial > 0) return Math.round(rial / 1e10)
+            return sizeColumn?.exportValue?.(row, index)
+          },
+        },
+        {
+          key: 'return',
+          label: 'بازدهی (درصد)',
+          exportValue: (row, index) => oneDecimalPercent(
+            row.rangeReturn ?? (returnColumn?.key === 'value' ? row.value : returnColumn?.exportValue?.(row, index))
+          ),
+        },
+      ]
+      await exportRowsToPng({
+        columns: pngColumns || defaultPngColumns,
+        rows: sorted,
+        fileName: exportFileName,
+        title: pngTitle,
+        subtitle: pngSubtitle,
+      })
+    } finally {
+      setPngBusy(false)
+    }
+  }
   const primaryMobileColumn = visibleColumns.find((col) => col.key !== '__rank' && col.align === 'start') ||
     visibleColumns.find((col) => col.key !== '__rank')
   const rankMobileColumn = visibleColumns.find((col) => col.key === '__rank')
@@ -267,7 +356,7 @@ export default function FundsTable({
   )
 
   return (
-    <div className="overflow-hidden rounded-lg border border-neon-cyan/10 bg-surface/40 backdrop-blur-sm">
+    <div className="overflow-visible rounded-lg border border-neon-cyan/10 bg-surface/40 backdrop-blur-sm">
       <PhoneCaptureModal
         open={phoneModalOpen}
         busy={exportBusy}
@@ -276,19 +365,32 @@ export default function FundsTable({
       />
       {(exportEnabled || searchable || customizerEnabled) && (
         <div className="relative flex flex-col gap-2 border-b border-neon-cyan/10 px-2 py-2 sm:flex-row sm:items-center sm:justify-between sm:px-3" dir="ltr">
-          <div className="flex items-center gap-2 overflow-x-auto pb-0.5 sm:overflow-visible sm:pb-0" dir="rtl">
+          <div className="flex flex-wrap items-center gap-2" dir="rtl">
             {exportEnabled && (
-              <button
-                type="button"
-                onClick={handleExport}
-                disabled={!canExport}
-                className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-neon-green/30 bg-neon-green/10 px-3 text-xs font-dana text-neon-green transition-colors hover:border-neon-green/60 hover:bg-neon-green/15 disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/5 disabled:text-text-muted/50"
-                style={{ fontWeight: 700 }}
-                title="خروجی اکسل"
-              >
-                <Download size={15} aria-hidden="true" />
-                <span className="hidden sm:inline">خروجی اکسل</span>
-              </button>
+              <>
+                <button
+                  type="button"
+                  onClick={handleExport}
+                  disabled={!canExport}
+                  className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-neon-green/30 bg-neon-green/10 px-3 text-xs font-dana text-neon-green transition-colors hover:border-neon-green/60 hover:bg-neon-green/15 disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/5 disabled:text-text-muted/50"
+                  style={{ fontWeight: 700 }}
+                  title="خروجی اکسل"
+                >
+                  <Download size={15} aria-hidden="true" />
+                  <span><span className="sm:hidden">اکسل</span><span className="hidden sm:inline">خروجی اکسل</span></span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePngExport}
+                  disabled={!canExport || pngBusy}
+                  className="inline-flex h-9 shrink-0 items-center gap-2 rounded-lg border border-neon-cyan/30 bg-neon-cyan/10 px-3 text-xs font-dana text-neon-cyan transition-all hover:border-neon-cyan/60 hover:bg-neon-cyan/15 hover:shadow-[0_0_18px_rgba(0,212,255,.12)] disabled:cursor-not-allowed disabled:border-white/10 disabled:bg-white/5 disabled:text-text-muted/50"
+                  style={{ fontWeight: 700 }}
+                  title="خروجی PNG از ۱۰ رتبه اول"
+                >
+                  <FileImage size={15} className={pngBusy ? 'animate-pulse' : ''} aria-hidden="true" />
+                  <span><span className="sm:hidden">PNG ده رتبه</span><span className="hidden sm:inline">خروجی PNG <small className="opacity-65">(۱۰ تای اول)</small></span></span>
+                </button>
+              </>
             )}
             {customizerEnabled && (
               <button
@@ -297,7 +399,7 @@ export default function FundsTable({
                   markTutorialSeen()
                   setCustomizerOpen((open) => !open)
                 }}
-                className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border transition-all ${
+                className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg border px-2.5 transition-all ${
                   customizerOpen
                     ? 'border-neon-cyan/60 bg-neon-cyan/15 text-neon-cyan shadow-[0_0_18px_rgba(0,212,255,0.18)]'
                     : 'border-neon-cyan/20 bg-space/45 text-text-muted hover:border-neon-cyan/50 hover:text-neon-cyan'
@@ -305,7 +407,8 @@ export default function FundsTable({
                 title="شخصی‌سازی ستون‌ها"
                 aria-label="شخصی‌سازی ستون‌ها"
               >
-                <Settings2 size={16} aria-hidden="true" />
+                <Columns3 size={17} aria-hidden="true" />
+                <span className="text-[0.68rem] sm:hidden">ستون‌ها</span>
               </button>
             )}
           </div>
@@ -390,18 +493,12 @@ export default function FundsTable({
           )}
           {customizerEnabled && tutorialOpen && !customizerOpen && (
             <div
-              className="absolute left-1 top-12 z-40 flex w-[min(28rem,calc(100vw-1.5rem))] items-end gap-2 sm:left-3"
+              className="table-customizer-tip absolute left-2 top-14 z-40 hidden w-[min(23rem,calc(100vw-1.5rem))] sm:left-3 sm:block"
               dir="rtl"
             >
-              <img
-                src="/assets/table-customizer-guide.png"
-                alt=""
-                className="h-28 w-auto shrink-0 rounded-xl object-cover object-top shadow-2xl shadow-neon-cyan/10 sm:h-36"
-                loading="lazy"
-              />
-              <div className="relative mb-5 flex-1 rounded-2xl border border-neon-cyan/25 bg-[#08111f]/95 px-4 py-3 text-right shadow-2xl shadow-black/35 backdrop-blur-xl">
-                <span className="absolute -bottom-2 left-8 h-4 w-4 rotate-45 border-b border-l border-neon-cyan/25 bg-[#08111f]" />
-                <span className="absolute -top-7 left-8 h-7 w-7 border-l-2 border-t-2 border-neon-cyan/70" style={{ transform: 'rotate(45deg)' }} />
+              <div className="relative overflow-visible rounded-2xl border border-neon-cyan/35 bg-[linear-gradient(145deg,rgba(8,20,36,.98),rgba(10,16,32,.98))] px-4 py-4 text-right shadow-[0_20px_60px_rgba(0,0,0,.55),0_0_32px_rgba(0,212,255,.1)] backdrop-blur-xl">
+                <span className="absolute -top-2 left-3 h-4 w-4 rotate-45 border-l border-t border-neon-cyan/35 bg-[#091426]" />
+                <span className="absolute inset-y-3 right-0 w-0.5 rounded-full bg-gradient-to-b from-neon-cyan via-violet-400 to-neon-green" />
                 <button
                   type="button"
                   onClick={markTutorialSeen}
@@ -411,10 +508,17 @@ export default function FundsTable({
                 >
                   <X size={13} />
                 </button>
-                <p className="pl-7 text-sm font-dana text-white" style={{ fontWeight: 900 }}>جدولت رو خودت بچین</p>
-                <p className="mt-1 text-xs font-dana leading-5 text-text-muted" style={{ fontWeight: 600 }}>
-                  از این چرخ‌دنده می‌تونی ستون‌ها رو حذف و اضافه کنی، ترتیبشون رو عوض کنی و جدول رو دقیقاً مطابق نیازت بچینی.
+                <div className="flex items-center gap-2 pl-7">
+                  <span className="grid h-8 w-8 shrink-0 place-items-center rounded-lg bg-neon-cyan/10 text-neon-cyan ring-1 ring-neon-cyan/20"><Columns3 size={17} /></span>
+                  <p className="text-sm font-dana text-white" style={{ fontWeight: 900 }}>جدولت رو به سلیقه خودت بچین</p>
+                </div>
+                <p className="mt-2 text-xs font-dana leading-5 text-[#a9b8ca]" style={{ fontWeight: 650 }}>
+                  با دکمه «تنظیم جدول» می‌تونی ستون‌ها رو نمایش بدی، مخفی کنی یا ترتیبشون رو عوض کنی.
                 </p>
+                <div className="mt-3 flex flex-wrap gap-1.5 text-[0.62rem] font-dana text-text-muted">
+                  <span className="rounded-full border border-white/10 bg-white/[.04] px-2 py-1">جابجایی ستون‌ها</span>
+                  <span className="rounded-full border border-white/10 bg-white/[.04] px-2 py-1">نمایش و مخفی‌کردن</span>
+                </div>
               </div>
             </div>
           )}
@@ -452,7 +556,13 @@ export default function FundsTable({
             {sorted.map((row, i) => (
               <article
                 key={rowKey(row, i)}
-                className="rounded-lg border border-neon-cyan/10 bg-[#07101d]/75 p-3 shadow-lg shadow-black/10"
+                onClick={(event) => openFundRow(row, event)}
+                onKeyDown={(event) => {
+                  if (isFundRow(row) && (event.key === 'Enter' || event.key === ' ')) openFundRow(row, event)
+                }}
+                role={isFundRow(row) ? 'link' : undefined}
+                tabIndex={isFundRow(row) ? 0 : undefined}
+                className={`rounded-lg border border-neon-cyan/10 bg-[#07101d]/75 p-3 shadow-lg shadow-black/10 ${isFundRow(row) ? 'cursor-pointer' : ''}`}
                 style={getRowStyle(row)}
               >
                 <div className="flex items-start justify-between gap-3">
@@ -486,8 +596,8 @@ export default function FundsTable({
           </div>
         )}
       </div>
-      <div className="hidden overflow-x-auto md:block">
-        <table className="w-full border-collapse" style={{ minWidth }}>
+      <div className="hidden overflow-visible md:block">
+        <table className="w-full table-auto border-collapse">
           <thead>
             <tr
               className="text-xs font-dana text-text-muted"
@@ -497,7 +607,7 @@ export default function FundsTable({
                 <th
                   key={col.key}
                   onClick={() => toggleSort(col)}
-                  className={`py-3.5 px-3 whitespace-nowrap font-normal ${
+                  className={`px-2 py-3.5 font-normal ${col.key === 'name' ? 'w-px whitespace-nowrap' : 'whitespace-normal leading-5'} ${
                     col.align === 'start' ? 'text-right' : 'text-center'
                   } ${col.sortVal ? 'cursor-pointer hover:text-neon-cyan transition-colors select-none' : ''} ${
                     col.thClass || ''
@@ -505,7 +615,7 @@ export default function FundsTable({
                   style={{ fontWeight: 600 }}
                 >
                   <span className="inline-flex items-center gap-1">
-                    {col.label}
+                    <ColumnHeaderLabel column={col} />
                     {col.sortVal && sortKey === col.key && (
                       <span className="text-neon-cyan">{sortDir === 'desc' ? <ChevronDown size={13} /> : <ChevronUp size={13} />}</span>
                     )}
@@ -546,13 +656,14 @@ export default function FundsTable({
               sorted.map((row, i) => (
                 <tr
                   key={rowKey(row, i)}
-                  className="border-t border-neon-cyan/5 hover:bg-neon-cyan/5 transition-colors duration-150"
+                  onClick={(event) => openFundRow(row, event)}
+                  className={`border-t border-neon-cyan/5 hover:bg-neon-cyan/5 transition-colors duration-150 ${isFundRow(row) ? 'cursor-pointer' : ''}`}
                   style={getRowStyle(row)}
                 >
                   {visibleColumns.map((col) => (
                     <td
                       key={col.key}
-                      className={`py-4 px-3 ${col.align === 'start' ? 'text-right' : 'text-center'} ${col.tdClass || ''}`}
+                      className={`px-2 py-4 ${col.key === 'name' ? 'w-px whitespace-nowrap' : ''} ${col.align === 'start' ? 'text-right' : 'text-center'} ${col.tdClass || ''}`}
                     >
                       {col.render(row, i)}
                     </td>
@@ -569,6 +680,7 @@ export default function FundsTable({
 
 // ── Shared cell renderers ────────────────────────────────────────────────────
 function RankCell({ rank, medal }) {
+  if (rank == null) return <span className="text-text-muted/40 text-xs">—</span>
   if (medal) {
     return (
       <div className="flex flex-col items-center gap-0.5">
@@ -590,6 +702,9 @@ function RankCell({ rank, medal }) {
 }
 
 export function ScorePill({ score, max = 100 }) {
+  if (score === null || score === undefined || score === '' || !Number.isFinite(Number(score))) {
+    return <span className="text-text-muted/40 text-xs">—</span>
+  }
   const ratio = max > 0 ? (Number(score) / max) * 100 : Number(score)
   const color = ratio >= 80 ? '#00FF9D' : ratio >= 60 ? '#00D4FF' : ratio >= 40 ? '#FBBF24' : '#FF3B6B'
   return (
@@ -609,6 +724,9 @@ export function ScorePill({ score, max = 100 }) {
 }
 
 export function RiskMeter({ value }) {
+  if (value === null || value === undefined || value === '' || !Number.isFinite(Number(value))) {
+    return <span className="text-text-muted/40 text-xs">—</span>
+  }
   const color = value >= 66 ? '#FF3B6B' : value >= 33 ? '#FBBF24' : '#00FF9D'
   return (
     <div className="flex flex-col items-center gap-1">
@@ -623,8 +741,8 @@ export function RiskMeter({ value }) {
 }
 
 export function SiteLink({ url }) {
-  if (!url) return <span className="text-text-muted/40 text-xs">—</span>
-  const href = url.startsWith('http') ? url : `https://${url}`
+  const href = normalizeFundWebsiteUrl(url)
+  if (!href) return <span className="text-text-muted/40 text-xs">—</span>
   return (
     <a
       href={href}

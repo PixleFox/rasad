@@ -1,13 +1,17 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { motion } from 'framer-motion'
 import FundsPageLayout from '../components/FundsPageLayout'
 import FundsTable from '../components/FundsTable'
 import { useRangeFunds } from '../hooks/useRangeFunds'
-import { enrichFunds, FUND_TYPES, faNum, fmtSize, fmtPercent } from '../lib/fipiran'
+import { enrichFunds, FUND_TYPES, faNum, fmtSize, fmtPercent, fundIdentityKey } from '../lib/fipiran'
 import FundSummary from '../components/FundSummary'
 
 // انواعی که در منوهای اصلی نیستند
 const OTHER_TYPE_IDS = [13, 16, 17, 18, 24, 25]
+const TYPE_TABS = [
+  { id: 'all', label: 'همه صندوق‌ها' },
+  ...OTHER_TYPE_IDS.map((id) => ({ id, label: FUND_TYPES[id] })),
+]
 
 const columns = [
   {
@@ -60,12 +64,16 @@ const columns = [
 ]
 
 export default function OtherFunds() {
-  const { funds, startDate, endDate, loading, error, startISO, endISO, setStartISO, setEndISO } = useRangeFunds()
+  const { funds, startDate, endDate, coverage, loading, error, startISO, endISO, setStartISO, setEndISO } = useRangeFunds()
+  const [tab, setTab] = useState('all')
 
-  const rows = useMemo(() => {
+  const allRows = useMemo(() => {
     const filtered = funds.filter((f) => OTHER_TYPE_IDS.includes(f.type))
     return enrichFunds(filtered, endDate || endISO)
   }, [funds, endDate, endISO])
+  const rows = tab === 'all' ? allRows : allRows.filter((fund) => fund.type === tab)
+  const getTabCount = (id) => id === 'all' ? allRows.length : allRows.filter((fund) => fund.type === id).length
+  const visibleTabs = loading ? TYPE_TABS : TYPE_TABS.filter((item) => item.id === 'all' || getTabCount(item.id) > 0)
 
   return (
     <FundsPageLayout
@@ -81,10 +89,36 @@ export default function OtherFunds() {
       endISO={endISO}
       setStartISO={setStartISO}
       setEndISO={setEndISO}
+      coverage={coverage}
     >
+      <motion.div
+        initial={{ opacity: 0, y: 16 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.4 }}
+        className="mb-6 flex flex-wrap gap-2"
+      >
+        {visibleTabs.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            onClick={() => setTab(item.id)}
+            className={`flex items-center gap-1.5 rounded-lg border px-4 py-2 text-sm font-dana transition-all duration-200 ${
+              tab === item.id
+                ? 'border-slate-300/50 bg-slate-300/15 text-white'
+                : 'border-white/10 bg-surface/60 text-text-muted hover:border-slate-300/30 hover:text-text-primary'
+            }`}
+            style={{ fontWeight: 700 }}
+          >
+            <span>{item.label}</span>
+            {!loading && <span className="text-xs opacity-65">({faNum(getTabCount(item.id))})</span>}
+          </button>
+        ))}
+      </motion.div>
+
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
         <FundSummary rows={rows} loading={loading} />
         <FundsTable
+          key={tab}
           columns={columns}
           rows={rows}
           defaultSortKey="size"
@@ -93,7 +127,8 @@ export default function OtherFunds() {
           error={error}
           onRetry={() => setStartISO((d) => d)}
           emptyText="صندوقی در این دسته یافت نشد."
-          rowKey={(f) => f.regNo}
+          rowKey={(f) => fundIdentityKey(f)}
+          exportFileName={`other-funds-${tab}`}
         />
       </motion.div>
     </FundsPageLayout>

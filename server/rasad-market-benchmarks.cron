@@ -1,0 +1,6 @@
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RASAD_DATABASE_URL=postgresql:///rasad
+
+# Daily refresh after Iranian markets have published their closing snapshot.
+25 18 * * * www-data /usr/bin/flock -n /run/lock/rasad-market-benchmarks.lock /usr/bin/python3 /opt/rasad/run_data_job.py --job market-benchmarks --dataset market_benchmarks -- /usr/bin/python3 /opt/rasad/update_market_benchmarks.py >> /var/log/rasad-market-benchmarks.log 2>&1

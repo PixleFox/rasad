@@ -1,39 +1,31 @@
 import { useState, useMemo, useEffect } from 'react'
+import { Link } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import FundsPageLayout from '../components/FundsPageLayout'
 import FundsTable from '../components/FundsTable'
 import { fixedIncomeColumnParts } from '../components/fundColumns'
 import { useRangeFunds } from '../hooks/useRangeFunds'
-import { splitFixedIncome, enrichFunds, fetchTsetmcQuality, fetchEtfDividendEvent, computeBoardQualityScore, faNum, daysBetween, toMonthlyScheduleLabel } from '../lib/fipiran'
-import { fixedIncomeDeclaredRates } from '../data/fixedIncomeDeclaredRates'
+import { splitFixedIncome, enrichFunds, fetchEtfDividendEvent, computeBoardQualityScore, faNum, daysBetween, toMonthlyScheduleLabel, fundIdentityKey, todayISO } from '../lib/fipiran'
+import { currentAnnouncement } from '../lib/bankFixedIncome'
+import bundledDeclaredRateAudit from '../data/verifiedFixedIncomeDeclaredRates.json'
 import FundSummary from '../components/FundSummary'
 
 const TABS = [
+  { id: 'all',                  label: 'همه صندوق‌ها',       badge: 'نمایش همه ساختارها' },
   { id: 'etfDividend',          label: 'ETF تقسیم سودی',    badge: 'قابل معامله · با پرداخت سود' },
   { id: 'etfAccumulating',      label: 'ETF جمع‌شونده',      badge: 'قابل معامله · بدون پرداخت سود' },
   { id: 'issuanceDividend',     label: 'صدور/ابطالی تقسیم سودی',    badge: 'غیرقابل معامله · با پرداخت سود' },
   { id: 'issuanceAccumulating', label: 'صدور/ابطالی جمع‌شونده',      badge: 'غیرقابل معامله · بدون پرداخت سود' },
 ]
 
-const normalizeText = (value) => String(value || '')
-  .trim()
-  .replace(/[يى]/g, 'ی')
-  .replace(/ك/g, 'ک')
-  .replace(/[\u200c\u200d\u200e\u200f]/g, ' ')
-  .replace(/\s+/g, ' ')
-  .replace(/^(?:صندوق سرمایه گذاری|صندوق سرمایه‌گذاری|در اوراق بهادار با درآمد ثابت|درآمد ثابت|نوع دوم)\s+/g, '')
-  .replace(/\s+/g, ' ')
-
-const compactKey = (value) => normalizeText(value).replace(/\s+/g, '')
-const declaredBySymbol = new Map(fixedIncomeDeclaredRates.filter((rate) => rate.symbol).map((rate) => [compactKey(rate.symbol), rate]))
-const declaredByName = new Map(fixedIncomeDeclaredRates.map((rate) => [compactKey(rate.name), rate]))
-
-function findDeclaredRate(fund) {
-  const bySymbol = fund.symbol ? declaredBySymbol.get(compactKey(fund.symbol)) : null
-  if (bySymbol) return bySymbol
-  const fundName = compactKey(fund.name)
-  return declaredByName.get(fundName) || null
-}
+const RELATED_LINKS = [
+  { to: '/blog/which-investment-fund-pays-more/', label: 'کدام صندوق سرمایه گذاری سود بیشتری میدهد' },
+  { to: '/best-monthly-dividend-fixed-income-funds/', label: 'بهترین صندوق های درآمد ثابت با پرداخت سود ماهیانه' },
+  { to: '/investment-fund-profit-calculator/', label: 'محاسبه آنلاین سود صندوق سرمایه گذاری' },
+  { to: '/blog/what-is-fixed-income-fund/', label: 'صندوق ثابت چیست؟ راهنمای کامل صندوق درآمد ثابت' },
+  { to: '/blog/highest-fixed-income-fund-return/', label: 'بالاترین سود صندوق درآمد ثابت؛ رتبه امروز را چطور بخوانیم؟' },
+  { to: '/highest-bank-investment-fund-return/', label: 'بالاترین سود صندوق سرمایه گذاری بانکها' },
+]
 
 function annualizedYtm(rangeReturn, dayCount) {
   if (!Number.isFinite(rangeReturn) || !Number.isFinite(dayCount) || dayCount <= 0 || rangeReturn <= -100) return null
@@ -101,7 +93,7 @@ function buildReturnScoreMap(rows) {
     const fund = validRows[index]
     const firstSameIndex = validRows.findIndex((row) => row.ytmReturn === fund.ytmReturn)
     const percentile = ((firstSameIndex + 1) / validRows.length) * 100
-    scores.set(fund.regNo, returnBand(percentile))
+    scores.set(fundIdentityKey(fund), returnBand(percentile))
   }
   return scores
 }
@@ -109,10 +101,11 @@ function buildReturnScoreMap(rows) {
 function applyEtfScore(rows, qData) {
   const returnScores = buildReturnScoreMap(rows)
   return rows.map((fund) => {
-    const boardRaw = computeBoardQualityScore(fund, qData[fund.insCode])?.total ?? 0
+    const market = qData[fund.insCode]
+    const boardRaw = computeBoardQualityScore(fund, market)?.total ?? 0
     const boardScore = Number(((boardRaw / 35) * 25).toFixed(1))
     const reserve = Number(((reserveScore(fund) / 15) * 10).toFixed(1))
-    const ytmBand = returnScores.get(fund.regNo) ?? { score: 0, cap: 30 }
+    const ytmBand = returnScores.get(fundIdentityKey(fund)) ?? { score: 0, cap: 30 }
     const ytm = ytmBand.score
     const history = historyScore(fund.years)
     const aum = aumScore(fund.sizeRial)
@@ -124,6 +117,10 @@ function applyEtfScore(rows, qData) {
       rasadScore,
       rasadScoreMax: 100,
       rasadScoreParts: { board: boardScore, reserve, reservePenalty, ytm, history, aum, ytmCap: ytmBand.cap },
+      fundAtCapacity: market?.fundAtCapacity === true,
+      fundIssuedUnits: market?.issuedUnits ?? null,
+      fundMaxUnits: market?.maxUnits ?? null,
+      fundCapacityDataDate: market?.capacityDataDate ?? null,
     }
   })
 }
@@ -145,7 +142,7 @@ function buildIssuanceReturnScoreMap(rows, returnKey) {
     const fund = validRows[index]
     const firstSameIndex = validRows.findIndex((row) => row[returnKey] === fund[returnKey])
     const percentile = ((firstSameIndex + 1) / validRows.length) * 100
-    scores.set(fund.regNo, returnBand(percentile))
+    scores.set(fundIdentityKey(fund), returnBand(percentile))
   }
   return scores
 }
@@ -153,7 +150,7 @@ function buildIssuanceReturnScoreMap(rows, returnKey) {
 function applyIssuanceScore(rows, returnKey) {
   const returnScores = buildIssuanceReturnScoreMap(rows, returnKey)
   return rows.map((fund) => {
-    const returnBand = returnScores.get(fund.regNo) ?? { score: 0, cap: 28 }
+    const returnBand = returnScores.get(fundIdentityKey(fund)) ?? { score: 0, cap: 28 }
     const returnScore = returnBand.score
     const aum = aumScore(fund.sizeRial)
     const reserve = Number(((reserveScore(fund) / 15) * 20).toFixed(1))
@@ -188,6 +185,7 @@ function buildColumns(tab) {
     ...(!dividend ? [c.return] : []),
     ...(tab === 'etfDividend' || !dividend ? [c.ytm] : []),
     ...(tab === 'issuanceDividend' ? [oneYearReturnColumn] : []),
+    c.dailyAverageRate,
     ...(tab === 'etfDividend' ? [{
       key: 'dividendDate',
       label: 'زمان تقسیم سود',
@@ -222,16 +220,50 @@ function buildColumns(tab) {
 }
 
 export default function FixedIncome() {
-  const { funds, startDate, endDate, loading, error, startISO, endISO, setStartISO, setEndISO } = useRangeFunds({
-    useEtfMarketReturns: true,
-    etfMarketTypes: [4],
-    marketPriceField: 'pDrCotVal',
+  const [declaredRateAudit, setDeclaredRateAudit] = useState(bundledDeclaredRateAudit)
+  useEffect(() => {
+    const controller = new AbortController()
+    fetch('/data/fixed-income-declared-rates.json', { signal: controller.signal, cache: 'no-cache' })
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        if (data?.rates && !Array.isArray(data.rates) && !controller.signal.aborted) setDeclaredRateAudit(data)
+      })
+      .catch(() => {})
+    return () => controller.abort()
+  }, [])
+  const { funds, startDate, endDate, coverage, loading, error, startISO, endISO, setStartISO, setEndISO } = useRangeFunds({
+    // Historical return must come from Rasad's persisted snapshots. Live board
+    // enrichment is secondary and must never hold the whole table hostage.
+    useEtfMarketReturns: false,
+    storedOnly: true,
+    fundType: 4,
   })
   const [tab, setTab] = useState('etfAccumulating')
   const [qData, setQData] = useState({})
   const [qLoading, setQLoading] = useState(false)
   const [dividendData, setDividendData] = useState({})
   const [dividendLoading, setDividendLoading] = useState(false)
+  const [dailyRates, setDailyRates] = useState({})
+  const [dailyRatesLoading, setDailyRatesLoading] = useState(true)
+
+  useEffect(() => {
+    let cancelled = false
+    setDailyRatesLoading(true)
+    fetch(`/api/funds/fixed-income/daily-average?date=${encodeURIComponent(endISO)}`)
+      .then((response) => response.ok ? response.json() : null)
+      .then((payload) => {
+        if (!cancelled) setDailyRates(payload?.rates || {})
+      })
+      .catch(() => {
+        if (!cancelled) setDailyRates({})
+      })
+      .finally(() => {
+        if (!cancelled) setDailyRatesLoading(false)
+      })
+    return () => {
+      cancelled = true
+    }
+  }, [endISO])
 
   const fixedIncomeEtfs = useMemo(
     () => funds.filter((fund) => fund.type === 4 && fund.isETF && fund.insCode),
@@ -246,23 +278,14 @@ export default function FixedIncome() {
     }
     let cancelled = false
     setQLoading(true)
-    Promise.all(fixedIncomeEtfs.map(async (fund) => {
-      try {
-        return [fund.insCode, await fetchTsetmcQuality(fund.insCode)]
-      } catch {
-        return [fund.insCode, null]
-      }
-    }))
-      .then((pairs) => {
+    const insCodes = fixedIncomeEtfs.map((fund) => fund.insCode).join(',')
+    fetch(`/api/tsetmc-quality-cache?insCodes=${encodeURIComponent(insCodes)}`)
+      .then((response) => response.ok ? response.json() : null)
+      .then((payload) => {
         if (cancelled) return
-        setQData((prev) => {
-          const next = { ...prev }
-          pairs.forEach(([insCode, data]) => {
-            if (data) next[insCode] = data
-          })
-          return next
-        })
+        if (payload?.qualities) setQData((prev) => ({ ...prev, ...payload.qualities }))
       })
+      .catch(() => {})
       .finally(() => {
         if (!cancelled) setQLoading(false)
       })
@@ -299,33 +322,51 @@ export default function FixedIncome() {
 
   const groups = useMemo(() => {
     const split = splitFixedIncome(funds)
-    const addDeclaredAndYtm = (rows) => enrichFunds(rows, endDate || endISO).map((fund) => {
-      const declared = findDeclaredRate(fund)
+    const auditDay = todayISO()
+    const addDeclaredAndYtm = (rows, checkFreshness = false) => enrichFunds(rows, endDate || endISO).map((fund) => {
+      const regNo = String(fund.regNo ?? '')
+      const record = declaredRateAudit.rates[regNo]
+      const announced = checkFreshness ? currentAnnouncement(declaredRateAudit, regNo, auditDay) : null
+      const declared = checkFreshness
+        ? (announced ? [announced.rate, announced.source, announced.note, announced.checkedAt] : null)
+        : record
       const dayCount = fund.rangeDayCount || daysBetween(startDate || startISO, endDate || endISO)
+      const dailyRate = dailyRates[fundIdentityKey(fund)]
       return {
         ...fund,
-        declaredRate: declared?.declaredRate ?? null,
-        declaredRateUpdatedAt: declared?.updatedAt ?? null,
+        declaredRate: declared?.[0] ?? null,
+        declaredRateSource: declared?.[1] ?? null,
+        declaredRateNote: declared?.[2] ?? null,
+        declaredRateUpdatedAt: declared ? declared[3] || declaredRateAudit.checkedAt : null,
         ytmReturn: annualizedYtm(fund.rangeReturn, dayCount),
+        dailyAverageRate: dailyRate?.averageDailyRate ?? null,
+        dailyAverageRateStartDate: dailyRate?.startDate ?? null,
+        dailyAverageRateEndDate: dailyRate?.endDate ?? null,
+        dailyAverageRateSource: dailyRate?.source ?? null,
+        dailyAverageRateLoading: dailyRatesLoading,
       }
     })
-    const etfAccumulating = addDeclaredAndYtm(split.etfAccumulating)
+    const etfAccumulating = addDeclaredAndYtm(split.etfAccumulating, true)
     const etfDividend = addDeclaredAndYtm(split.etfDividend).map((fund) => {
       const event = dividendData[fund.regNo]
       return event ? { ...fund, ...event, ytmReturn: event.dividendAnnualizedReturn } : { ...fund, ytmReturn: null }
     })
-    return {
+    const grouped = {
       etfDividend:          applyEtfScore(etfDividend, qData),
       etfAccumulating:      applyEtfScore(etfAccumulating, qData),
       issuanceDividend:     applyIssuanceScore(addDeclaredAndYtm(split.issuanceDividend), 'oneYearReturn'),
       issuanceAccumulating: applyIssuanceScore(addDeclaredAndYtm(split.issuanceAccumulating), 'ytmReturn'),
     }
-  }, [funds, startDate, endDate, startISO, endISO, qData, dividendData])
+    return {
+      ...grouped,
+      all: Object.values(grouped).flat(),
+    }
+  }, [funds, startDate, endDate, startISO, endISO, qData, dividendData, dailyRates, dailyRatesLoading, declaredRateAudit])
 
   const rows = groups[tab]
   const getTabCount = (id) => groups[id]?.length ?? 0
   const dividendTab = tab === 'etfDividend' || tab === 'issuanceDividend'
-  const activeLoading = loading || ((tab === 'etfAccumulating' || tab === 'etfDividend') && qLoading) || (tab === 'etfDividend' && dividendLoading)
+  const activeLoading = loading || (tab === 'etfDividend' && dividendLoading)
   const columns = useMemo(() => buildColumns(tab), [tab])
 
   return (
@@ -334,7 +375,7 @@ export default function FixedIncome() {
       accentColor="#00FF9D"
       title="صندوق‌های"
       highlight="درآمد ثابت"
-      subtitle="کم‌ریسک‌ترین دسته — مناسب حفظ ارزش سرمایه"
+      subtitle="کم‌ریسک‌ترین دسته — مناسب حفظ ارزش سرمایه‌"
       loading={activeLoading}
       startDate={startDate}
       endDate={endDate}
@@ -343,6 +384,7 @@ export default function FixedIncome() {
       setStartISO={setStartISO}
       setEndISO={setEndISO}
       floatAsset="/assets/satelite.png"
+      coverage={coverage}
     >
       <motion.div
         initial={{ opacity: 0, y: 16 }}
@@ -356,7 +398,9 @@ export default function FixedIncome() {
             onClick={() => setTab(t.id)}
             className={`flex flex-col items-start px-4 py-2 rounded-lg text-sm font-dana cursor-pointer transition-all duration-200 ${
               tab === t.id
-                ? 'bg-neon-green/15 text-neon-green border border-neon-green/40'
+                ? t.id === 'all'
+                  ? 'border border-amber-400/45 bg-amber-400/15 text-amber-300'
+                  : 'bg-neon-green/15 text-neon-green border border-neon-green/40'
                 : 'bg-surface/60 text-text-muted border border-neon-cyan/10 hover:border-neon-cyan/30 hover:text-text-primary'
             }`}
             style={{ fontWeight: 600 }}
@@ -372,27 +416,57 @@ export default function FixedIncome() {
         ))}
       </motion.div>
 
+      {tab === 'all' && (
+        <motion.div
+          initial={{ opacity: 0, y: -6 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="mb-6 flex items-start gap-3 rounded-xl border border-amber-400/35 bg-amber-400/[0.08] px-4 py-3 text-amber-300"
+        >
+          <span className="mt-0.5 text-lg" aria-hidden="true">⚠️</span>
+          <p className="text-xs leading-6 sm:text-sm" style={{ fontWeight: 700 }}>
+            این صندوق‌ها از نظر معامله‌پذیری و شیوه پرداخت سود با هم متفاوت‌اند؛ بنابراین بازده و شاخص رصد آن‌ها همیشه مستقیماً قابل مقایسه نیست. برای مقایسه دقیق‌تر، یکی از دسته‌های تخصصی را انتخاب کنید.
+          </p>
+        </motion.div>
+      )}
+
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4, delay: 0.1 }}>
         <FundSummary rows={rows} loading={activeLoading} showReturns={!dividendTab || tab === 'etfDividend'} returnKey="ytmReturn" returnLabel="بازدهی سالانه‌شده میانگین" />
         <FundsTable
+          key={tab}
           columns={columns}
           rows={rows}
-          defaultSortKey="score"
-          minWidth={900}
+          defaultSortKey={tab === 'all' ? 'size' : 'score'}
+          minWidth={1080}
           loading={activeLoading}
           error={error}
           onRetry={() => setStartISO((d) => d)}
           emptyText="صندوقی در این دسته یافت نشد."
-          goodSortKeys={['score', 'ytm', 'size', 'years', 'reserve', 'declaredRate']}
-          rowKey={(row) => row.id ?? row.regNo}
+          goodSortKeys={['score', 'ytm', 'dailyAverageRate', 'size', 'years', 'reserve', 'declaredRate']}
+          rowKey={(row) => fundIdentityKey(row)}
           exportFileName="fixed-income-funds"
-          defaultHiddenColumnKeys={['declaredRate']}
         />
       </motion.div>
 
       <p className="text-center text-text-muted text-xs font-dana mt-5 leading-relaxed" style={{ fontWeight: 600 }}>
-        منبع: فیپیران، TSETMC و فایل دستی نرخ اعلامی · بازده ETFها از آخرین قیمت معامله تاریخی بازار و بازده صندوق‌های صدور/ابطالی از NAV ابطال محاسبه می‌شود · ذخیره صندوق = (قیمت آماری − قیمت ابطال) × تعداد واحد
+        نرخ اعلامی از اطلاعیه صندوق، مدیر آن یا گزارش مستند نرخ اعلامی مدیران گرفته شده است و بازده تضمینی نیست. برای دیدن منبع روی عدد کلیک کنید؛ خانه خالی یعنی نرخ قابل‌تأیید پیدا نشده است. · میانگین نرخ روزانه از ۵ روز کاری اخیر محاسبه می‌شود؛ TSE منبع اصلی ETFها و فیپیران منبع جایگزین است · بازده ETFها از آخرین قیمت معامله تاریخی بازار و بازده صندوق‌های صدور/ابطالی از NAV ابطال محاسبه می‌شود · ذخیره صندوق = (قیمت آماری − قیمت ابطال) × تعداد واحد
       </p>
+
+      <section className="mt-10 border-t border-white/[0.07] pt-7" aria-labelledby="fixed-income-related-title">
+        <h2 id="fixed-income-related-title" className="mb-4 text-lg text-text-primary" style={{ fontWeight: 850 }}>راهنماها و ابزارهای مرتبط</h2>
+        <div className="grid gap-3 md:grid-cols-2">
+          {RELATED_LINKS.map((item) => (
+            <Link
+              key={item.to}
+              to={item.to}
+              className="flex min-h-14 items-center justify-between rounded-xl border border-neon-cyan/10 bg-surface/40 px-4 py-3 text-sm text-text-muted transition hover:border-neon-cyan/30 hover:text-text-primary"
+              style={{ fontWeight: 700 }}
+            >
+              <span>{item.label}</span>
+              <span className="mr-3 shrink-0 text-neon-cyan" aria-hidden="true">←</span>
+            </Link>
+          ))}
+        </div>
+      </section>
     </FundsPageLayout>
   )
 }

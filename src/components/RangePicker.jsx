@@ -71,3 +71,13 @@ export default function RangePicker({ startISO, endISO, onStart, onEnd }) {
     </div>
   )
 }
+
+export function PersianDateInput({ name, value, onChange, required = false }) {
+  const selected = value ? new Date(value + 'T00:00:00') : null
+  return <>
+    <input type="hidden" name={name} value={value} />
+    <DatePicker calendar={persian} locale={persian_fa} value={selected} onChange={(day) => onChange(objToISO(day) || '')}
+      format="YYYY/MM/DD" inputClass={inputClass} calendarPosition="bottom-right" className="rmdp-rasad"
+      inputMode="none" required={required} />
+  </>
+}

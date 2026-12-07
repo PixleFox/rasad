@@ -1,0 +1,6 @@
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RASAD_DATABASE_URL=postgresql:///rasad
+
+# Daily wrapper; internally runs only on Jalali days 2, 7 and 10.
+50 6 * * * www-data /usr/bin/flock -w 5400 /run/lock/rasad-codal.lock /usr/bin/python3 /opt/rasad/run_data_job.py --job codal-silver --dataset silver_portfolios -- /usr/bin/python3 /opt/rasad/run_silver_portfolio_monthly.py >> /var/lib/rasad/silver-portfolios/codal-monthly.log 2>&1

@@ -1,0 +1,3 @@
+# TSETMC-first current fund metrics and dated market history (server timezone UTC)
+RASAD_DATABASE_URL=postgresql:///rasad
+17 5-10 * * 0-4 www-data cd /opt/rasad && /usr/bin/python3 run_data_job.py --job tsetmc-funds --dataset tsetmc_market -- /usr/bin/python3 update_tsetmc_fund_data.py --history-days 20 >> /var/log/rasad-tsetmc-funds.log 2>&1

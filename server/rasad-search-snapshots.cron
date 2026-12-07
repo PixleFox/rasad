@@ -1,0 +1,4 @@
+SHELL=/bin/sh
+PATH=/usr/local/bin:/usr/bin:/bin
+
+17 */4 * * * root /usr/bin/flock -n /run/lock/rasad-search-snapshots.lock /usr/bin/python3 /opt/rasad/refresh_search_snapshots.py --bank-ids /opt/rasad/search_snapshot_bank_ids.json >> /var/log/rasad-search-snapshots.log 2>&1

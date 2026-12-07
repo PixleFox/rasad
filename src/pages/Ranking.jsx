@@ -1,9 +1,10 @@
-import { useState, useMemo } from 'react'
+import { useEffect, useState } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { Link } from 'react-router-dom'
 import FundsPageLayout from '../components/FundsPageLayout'
 import FundsTable from '../components/FundsTable'
-import { useRankingData } from '../hooks/useRankingData'
-import { computeRankings, faNum, fmtSize, fmtPercent } from '../lib/fipiran'
+import { useServerRankingData } from '../hooks/useServerRankingData'
+import { faNum, fmtSize, fmtPercent, fundIdentityKey, fundPagePath, toJalali } from '../lib/fipiran'
 
 const TABS = [
   { id: 0,  label: 'همه صندوق‌ها' },
@@ -20,6 +21,182 @@ const MODE_TABS = [
   { id: 'return', label: 'رتبه‌بندی بازدهی', color: '#00FF9D', desc: 'بر اساس بازدهی در بازه انتخابی' },
   { id: 'aum',    label: 'رتبه‌بندی دارایی', color: '#00D4FF', desc: 'بر اساس دارایی تحت مدیریت در پایان بازه' },
 ]
+
+const normalizeText = (value) => String(value || '')
+  .replace(/[يى]/g, 'ی')
+  .replace(/ك/g, 'ک')
+  .replace(/\s+/g, ' ')
+  .trim()
+
+const commoditySubtypeBySymbol = {
+  سینرژی: 'energy',
+  سیگلو: 'silver',
+  سیمین: 'silver',
+  سیلور: 'silver',
+  نقرابی: 'silver',
+  نقران: 'silver',
+  نقرسا: 'silver',
+  نقرفام: 'silver',
+  نقرین: 'silver',
+  پلاتا: 'silver',
+  نقراط: 'silver',
+  سیان: 'silver',
+  سیلوا: 'silver',
+  یاس: 'silver',
+  نقرآمد: 'silver',
+  آتش: 'gold',
+  درنا: 'gold',
+  لیان: 'gold',
+  درخشان: 'gold',
+  نهال: 'saffron',
+  ناب: 'gold',
+  رز: 'gold',
+  زمرد: 'gold',
+  امرالد: 'gold',
+  تابش: 'gold',
+  ریتون: 'gold',
+}
+
+const sectorBySymbol = {
+  آلکان: 'petrochemical',
+  آذرین: 'metals',
+  آلیاژ: 'metals',
+  استیل: 'metals',
+  اتوآگاه: 'auto',
+  اتوکار: 'auto',
+  اتوداریوش: 'auto',
+  اکتان: 'petrochemical',
+  امگا: 'energy',
+  بانکا: 'financial',
+  بانکدار: 'financial',
+  بانکو: 'financial',
+  بانکیا: 'financial',
+  بانکپاد: 'financial',
+  بازبیمه: 'financial',
+  بنکر: 'financial',
+  بنکوداریوش: 'financial',
+  'بهین رو': 'auto',
+  پالایش: 'petrochemical',
+  پتروآبان: 'petrochemical',
+  پتروآگاه: 'petrochemical',
+  پتروپاداش: 'petrochemical',
+  پتروداریوش: 'petrochemical',
+  پتروسورین: 'petrochemical',
+  پتروصبا: 'petrochemical',
+  پتروفارس: 'petrochemical',
+  پتروما: 'petrochemical',
+  پناه: 'financial',
+  پولاد: 'metals',
+  'تخت گاز': 'auto',
+  تراست: 'financial',
+  چاشنی: 'food',
+  چتر: 'financial',
+  خودران: 'auto',
+  'دارا یکم': 'financial',
+  دارونو: 'pharma',
+  دلتا: 'financial',
+  رسانا: 'mining',
+  رویین: 'metals',
+  سمان: 'cement',
+  سورنافود: 'food',
+  سیمانا: 'cement',
+  سیمانو: 'cement',
+  سیمانیا: 'cement',
+  سیمان: 'cement',
+  طعام: 'food',
+  'فارما کیان': 'pharma',
+  فارمانی: 'pharma',
+  'فرا الگوریتم': 'food',
+  فلزا: 'metals',
+  فلزفارابی: 'metals',
+  لذیذ: 'food',
+  متال: 'metals',
+  مسگون: 'metals',
+  مزه: 'food',
+  معدن: 'mining',
+  ناوگان: 'transport',
+  نبات: 'food',
+  نفتوداریوش: 'petrochemical',
+  نمک: 'food',
+  نیروانا: 'energy',
+  ولتاژ: 'energy',
+  یوتیلیتی: 'energy',
+}
+
+const SUBTABS = {
+  6: [
+    { id: 'all', label: 'همه' },
+    { id: 'etf', label: 'قابل معامله' },
+    { id: 'issuance', label: 'صدور و ابطالی' },
+  ],
+  4: [
+    { id: 'all', label: 'همه' },
+    { id: 'etfDividend', label: 'ETF تقسیم سودی' },
+    { id: 'etfAccumulating', label: 'ETF جمع‌شونده' },
+    { id: 'issuanceDividend', label: 'صدور/ابطالی تقسیم سودی' },
+    { id: 'issuanceAccumulating', label: 'صدور/ابطالی جمع‌شونده' },
+  ],
+  7: [
+    { id: 'all', label: 'همه' },
+    { id: 'etf', label: 'قابل معامله' },
+    { id: 'issuance', label: 'صدور و ابطالی' },
+  ],
+  5: [
+    { id: 'all', label: 'همه' },
+    { id: 'gold', label: 'طلا' },
+    { id: 'silver', label: 'نقره' },
+    { id: 'saffron', label: 'زعفران' },
+    { id: 'energy', label: 'انرژی' },
+  ],
+  21: [
+    { id: 'all', label: 'همه' },
+    { id: 'financial', label: 'بانک و بیمه' },
+    { id: 'petrochemical', label: 'شیمیایی و پترو' },
+    { id: 'metals', label: 'فلزات' },
+    { id: 'mining', label: 'معدنی' },
+    { id: 'auto', label: 'خودرو' },
+    { id: 'food', label: 'غذایی' },
+    { id: 'cement', label: 'سیمان' },
+    { id: 'pharma', label: 'دارویی' },
+    { id: 'energy', label: 'انرژی' },
+    { id: 'transport', label: 'حمل و نقل' },
+    { id: 'unknown', label: 'نامشخص' },
+  ],
+}
+
+function commoditySubtype(fund) {
+  const symbol = normalizeText(fund.symbol)
+  if (commoditySubtypeBySymbol[symbol]) return commoditySubtypeBySymbol[symbol]
+  const text = normalizeText(`${fund.name} ${fund.symbol}`)
+  if (/نقره|سیمین|سیلور|پلاتا|نقراط/i.test(text)) return 'silver'
+  if (/زعفران|سحرخیز/i.test(text)) return 'saffron'
+  if (/انرژی|نفت|برق|گاز/i.test(text)) return 'energy'
+  return 'gold'
+}
+
+function sectorSubtype(fund) {
+  const symbol = normalizeText(fund.symbol)
+  const name = normalizeText(fund.name)
+  if (sectorBySymbol[symbol]) return sectorBySymbol[symbol]
+  if (name.includes('صنایع تمدن')) return 'financial'
+  return 'unknown'
+}
+
+function matchSubtab(fund, typeId, subTab) {
+  if (!subTab || subTab === 'all') return true
+  if ([6, 7].includes(Number(typeId))) {
+    return subTab === 'etf' ? fund.isETF : !fund.isETF
+  }
+  if (Number(typeId) === 4) {
+    if (subTab === 'etfDividend') return fund.isETF && Number(fund.dividendDays) > 0
+    if (subTab === 'etfAccumulating') return fund.isETF && Number(fund.dividendDays) <= 0
+    if (subTab === 'issuanceDividend') return !fund.isETF && Number(fund.dividendDays) > 0
+    if (subTab === 'issuanceAccumulating') return !fund.isETF && Number(fund.dividendDays) <= 0
+  }
+  if (Number(typeId) === 5) return commoditySubtype(fund) === subTab
+  if (Number(typeId) === 21) return sectorSubtype(fund) === subTab
+  return true
+}
 
 function RankChangeBadge({ value }) {
   if (value == null) return <span className="text-text-muted/40 text-xs">—</span>
@@ -45,7 +222,7 @@ const RETURN_COLUMNS = [
     align: 'start',
     render: (f) => (
       <div className="flex flex-col gap-0.5 min-w-[140px]">
-        <span className="text-text-primary text-sm font-dana truncate" style={{ fontWeight: 900 }}>{f.name}</span>
+        <Link to={fundPagePath(f)} state={{ fund: f }} className="text-text-primary text-sm font-dana truncate hover:text-neon-cyan transition-colors" style={{ fontWeight: 900 }}>{f.name}</Link>
         <span className="text-text-muted text-xs font-dana truncate" style={{ fontWeight: 600 }}>{f.manager}</span>
       </div>
     ),
@@ -78,10 +255,10 @@ const RETURN_COLUMNS = [
   {
     key: 'rank',
     label: 'رتبه فعلی',
-    sortVal: (f) => -f.rank,
+    sortVal: (f) => f.rank,
     render: (f) => (
       <span className="text-text-primary text-sm font-dana tabular-nums" style={{ fontWeight: 700 }}>
-        {faNum(f.rank)}
+        {f.rank != null ? <>{faNum(f.rank)} <span className="text-xs text-text-muted">از {faNum(f.totalRanked)}</span></> : '—'}
       </span>
     ),
   },
@@ -109,7 +286,7 @@ const AUM_COLUMNS = [
     align: 'start',
     render: (f) => (
       <div className="flex flex-col gap-0.5 min-w-[140px]">
-        <span className="text-text-primary text-sm font-dana truncate" style={{ fontWeight: 900 }}>{f.name}</span>
+        <Link to={fundPagePath(f)} state={{ fund: f }} className="text-text-primary text-sm font-dana truncate hover:text-neon-cyan transition-colors" style={{ fontWeight: 900 }}>{f.name}</Link>
         <span className="text-text-muted text-xs font-dana truncate" style={{ fontWeight: 600 }}>{f.manager}</span>
       </div>
     ),
@@ -137,10 +314,10 @@ const AUM_COLUMNS = [
   {
     key: 'rank',
     label: 'رتبه فعلی',
-    sortVal: (f) => -f.rank,
+    sortVal: (f) => f.rank,
     render: (f) => (
       <span className="text-text-primary text-sm font-dana tabular-nums" style={{ fontWeight: 700 }}>
-        {faNum(f.rank)}
+        {f.rank != null ? <>{faNum(f.rank)} <span className="text-xs text-text-muted">از {faNum(f.totalRanked)}</span></> : '—'}
       </span>
     ),
   },
@@ -162,15 +339,19 @@ const AUM_COLUMNS = [
 ]
 
 export default function Ranking() {
-  const { currentFunds, priorFunds, startDate, endDate, loading, error, startISO, endISO, setStartISO, setEndISO } =
-    useRankingData()
   const [mode, setMode]   = useState('return')
   const [typeId, setTypeId] = useState(6)
+  const [subTab, setSubTab] = useState('all')
+  const { rows, subtypeCounts, startDate, endDate, loading, error, startISO, endISO, setStartISO, setEndISO } =
+    useServerRankingData({ typeId, mode, subtype: subTab })
 
-  const rows = useMemo(
-    () => computeRankings(currentFunds, priorFunds, typeId, mode),
-    [currentFunds, priorFunds, typeId, mode]
-  )
+  const subTabs = SUBTABS[typeId] || []
+  useEffect(() => {
+    setSubTab('all')
+  }, [typeId])
+
+  const totalFundsInSelection = rows.length
+  const rankedRowCount = rows.filter((fund) => fund.rank != null).length
 
   const activeMode = MODE_TABS.find((m) => m.id === mode)
   const columns = mode === 'return' ? RETURN_COLUMNS : AUM_COLUMNS
@@ -183,10 +364,10 @@ export default function Ranking() {
     <FundsPageLayout
       badge="رتبه‌بندی صندوق‌ها"
       accentColor={activeMode.color}
-      title="رتبه‌بندی"
-      highlight={mode === 'return' ? 'بازدهی' : 'دارایی'}
-      titleTail="صندوق‌ها"
-      subtitle={activeMode.desc}
+      title="رتبه‌بندی صندوق‌ها بر اساس"
+      highlight="بازدهی"
+      titleTail=""
+      subtitle={mode === 'return' ? 'رتبه‌بندی بازدهی صندوق‌ها در بازه زمانی انتخابی؛ برای مقایسه دقیق‌تر، نوع صندوق و تاریخ داده را نیز بررسی کنید.' : activeMode.desc}
       loading={loading}
       startDate={startDate}
       endDate={endDate}
@@ -252,6 +433,35 @@ export default function Ranking() {
         ))}
       </motion.div>
 
+      {subTabs.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, delay: 0.08 }}
+          className="flex flex-wrap gap-2 mb-4"
+        >
+          {subTabs.map((item) => {
+            const count = subtypeCounts[item.id] ?? 0
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSubTab(item.id)}
+                className={`inline-flex items-center gap-1.5 rounded-lg px-3.5 py-2 text-xs sm:text-sm font-dana transition-all duration-200 ${
+                  subTab === item.id
+                    ? 'border border-neon-cyan/45 bg-neon-cyan/15 text-neon-cyan'
+                    : 'border border-neon-cyan/10 bg-surface/55 text-text-muted hover:border-neon-cyan/30 hover:text-text-primary'
+                }`}
+                style={{ fontWeight: 750 }}
+              >
+                <span>{item.label}</span>
+                {!loading && <span className="opacity-65">({faNum(count)})</span>}
+              </button>
+            )
+          })}
+        </motion.div>
+      )}
+
       {/* warning when all selected */}
       <AnimatePresence>
         {typeId === 0 && (
@@ -265,7 +475,7 @@ export default function Ranking() {
             <div className="flex items-start gap-3 px-4 py-3 rounded-xl text-sm font-dana"
               style={{ background: 'rgba(251,191,36,0.08)', border: '1px solid rgba(251,191,36,0.3)', color: '#FCD34D', fontWeight: 600 }}>
               <span className="text-base shrink-0">⚠️</span>
-              <span>صندوق‌های انواع مختلف (سهامی، درآمد ثابت، اهرمی و ...) با یکدیگر قابل مقایسه نیستند. رتبه‌بندی در این حالت فقط جهت مرور کلی است.</span>
+              <span>صندوق‌های انواع مختلف با هم قابل مقایسه نیستند؛ برای رتبه دقیق‌تر، دسته و زیر‌دسته مناسب را انتخاب کنید.</span>
             </div>
           </motion.div>
         )}
@@ -279,7 +489,10 @@ export default function Ranking() {
           className="flex flex-wrap gap-3 mb-5"
         >
           {[
-            { label: 'تعداد صندوق', value: faNum(rows.length), color: '#8A94A6' },
+            { label: typeId === 0 ? 'تعداد کل صندوق‌ها' : 'تعداد صندوق در دسته', value: faNum(totalFundsInSelection), color: '#00D4FF' },
+            ...(totalFundsInSelection !== rankedRowCount
+              ? [{ label: 'دارای داده رتبه‌بندی', value: faNum(rankedRowCount), color: '#8A94A6' }]
+              : []),
             { label: 'بهبود رتبه', value: faNum(improved), color: '#00FF9D' },
             { label: 'افت رتبه',   value: faNum(worsened), color: '#FF3B6B' },
           ].map((s) => (
@@ -301,19 +514,27 @@ export default function Ranking() {
           rows={rows}
           defaultSortKey="rank"
           defaultSortDir="asc"
-          minWidth={820}
+          minWidth={920}
           loading={loading}
           error={error}
           onRetry={() => setStartISO((d) => d)}
           emptyText="صندوقی در این دسته یافت نشد."
           goodSortKeys={['rankChange']}
           rankField="rank"
-          rowKey={(row) => row.regNo}
+          rowKey={(row) => fundIdentityKey(row)}
+          pngTitle="۱۰ صندوق برتر"
+          pngSubtitle={`بازه ${toJalali(startDate || startISO)} تا ${toJalali(endDate || endISO)} · منبع: رصد`}
+          pngColumns={[
+            { key: '__rank', label: 'رتبه', exportValue: (row) => row.rank },
+            { key: 'name', label: 'نام صندوق', exportValue: (row) => row.name },
+            { key: 'aum', label: 'دارایی تحت مدیریت (میلیارد تومان)', exportValue: (row) => row.aum > 0 ? Math.round(row.aum / 1e10) : null },
+            { key: 'return', label: 'بازدهی (درصد)', exportValue: (row) => Number.isFinite(Number(row.rangeReturn)) ? `${Number(row.rangeReturn).toLocaleString('fa-IR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}٪` : null },
+          ]}
         />
       </motion.div>
 
       <p className="text-center text-text-muted text-xs font-dana mt-5 leading-relaxed" style={{ fontWeight: 600 }}>
-        منبع: فیپیران · تغییر رتبه نسبت به بازه مشابه قبلی محاسبه می‌شود · میلیارد تومان = میلیارد تومان
+        تغییر رتبه نسبت به بازه مشابه قبلی محاسبه می‌شود · میلیارد تومان = میلیارد تومان
       </p>
     </FundsPageLayout>
   )

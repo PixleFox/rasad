@@ -1,0 +1,18 @@
+[Unit]
+Description=Rasad live fund metrics (TSETMC-first)
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=www-data
+Group=www-data
+WorkingDirectory=/opt/rasad
+Environment=RASAD_DATABASE_URL=postgresql:///rasad
+ExecStart=/usr/bin/python3 /opt/rasad/update_live_fund_data.py
+Restart=always
+RestartSec=3
+Nice=5
+
+[Install]
+WantedBy=multi-user.target

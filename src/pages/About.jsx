@@ -258,8 +258,17 @@ export default function About() {
           </div>
         </motion.section>
 
+        <motion.section id="data-license" {...fade(0.4)} className="mb-20 scroll-mt-24">
+          <div className="rounded-2xl border border-neon-cyan/10 bg-surface/30 p-8 sm:p-10">
+            <h2 className="mb-4 text-xl text-white" style={{ fontWeight: 900 }}>شرایط استفاده از داده‌های رصد</h2>
+            <p className="text-sm leading-7 text-text-muted" style={{ fontWeight: 600 }}>
+              مشاهده و ارجاع به داده‌های تجمیع‌شده و تحلیل‌های رصد با ذکر نام «رصد» و لینک به صفحه مربوط مجاز است. بازنشر انبوه، ارائه تجاری یا ساخت سرویس داده‌ای بر پایه خروجی‌های رصد نیازمند اجازه کتبی است. حقوق داده‌های خام و منابع اصلی نیز تابع شرایط همان منابع است.
+            </p>
+          </div>
+        </motion.section>
+
         {/* ── Contact ──────────────────────────────────────────── */}
-        <motion.section {...fade(0.4)}>
+        <motion.section {...fade(0.5)}>
           <h2 className="text-center text-xl text-white mb-8" style={{ fontWeight: 900 }}>تماس با ما</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mb-8">
             {[

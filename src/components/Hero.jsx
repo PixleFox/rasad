@@ -1,204 +1,238 @@
-import { useRef } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useScroll, useTransform } from 'framer-motion'
+import { ArrowLeft, BarChart3, Search } from 'lucide-react'
+import { Link, useNavigate } from 'react-router-dom'
+import { fetchFundCompare, fundPagePath, todayISO } from '../lib/fipiran'
 
-const stars = Array.from({ length: 60 }, (_, i) => ({
+const stars = Array.from({ length: 34 }, (_, i) => ({
   id: i,
-  x: Math.random() * 100,
-  y: Math.random() * 100,
-  size: Math.random() * 2 + 0.5,
-  delay: Math.random() * 4,
-  duration: Math.random() * 3 + 2,
+  x: (i * 37) % 100,
+  y: (i * 61) % 100,
+  size: 0.7 + (i % 3) * 0.55,
+  delay: (i % 8) * 0.45,
+  duration: 2.5 + (i % 5) * 0.5,
 }))
 
-const shootingStars = Array.from({ length: 3 }, (_, i) => ({
-  id: i,
-  top: Math.random() * 40 + 5,
-  right: Math.random() * 60 + 20,
-  delay: i * 3 + Math.random() * 2,
-}))
+const defaultSuggestions = ['کاریزما', 'عیار', 'آگاس', 'دارا یکم', 'طلا', 'کمند', 'اهرم']
+
+function HeroSearch() {
+  const [query, setQuery] = useState('')
+  const [funds, setFunds] = useState([])
+  const [focused, setFocused] = useState(false)
+  const [suggestionIndex, setSuggestionIndex] = useState(0)
+  const navigate = useNavigate()
+
+  useEffect(() => {
+    fetchFundCompare(todayISO()).then((snapshot) => setFunds(snapshot.funds)).catch(() => {})
+  }, [])
+
+  const suggestions = useMemo(() => {
+    const names = funds
+      .filter((fund) => fund?.name || fund?.symbol)
+      .slice(0, 12)
+      .map((fund) => fund.symbol || fund.name)
+    return names.length ? names : defaultSuggestions
+  }, [funds])
+
+  useEffect(() => {
+    const timer = window.setInterval(() => {
+      setSuggestionIndex((index) => (index + 1) % suggestions.length)
+    }, 2200)
+    return () => window.clearInterval(timer)
+  }, [suggestions.length])
+
+  const results = useMemo(() => {
+    const q = query.trim().toLocaleLowerCase('fa')
+    if (q.length < 2) return []
+    return funds
+      .filter((fund) => `${fund.name} ${fund.symbol || ''} ${fund.manager || ''}`.toLocaleLowerCase('fa').includes(q))
+      .slice(0, 5)
+  }, [funds, query])
+
+  const openFund = (fund) => {
+    setFocused(false)
+    setQuery('')
+    navigate(fundPagePath(fund), { state: { fund } })
+  }
+
+  return (
+    <div className="relative mx-auto w-full max-w-2xl text-right">
+      <form
+        role="search"
+        onSubmit={(event) => {
+          event.preventDefault()
+          if (results[0]) openFund(results[0])
+        }}
+        className="relative"
+      >
+        <Search aria-hidden="true" className="absolute right-4 top-1/2 -translate-y-1/2 text-emerald-300" size={20} />
+        <input
+          value={query}
+          onChange={(event) => { setQuery(event.target.value); setFocused(true) }}
+          onFocus={() => setFocused(true)}
+          onBlur={() => window.setTimeout(() => setFocused(false), 150)}
+          placeholder={`مثلاً ${suggestions[suggestionIndex] || 'عیار'} را جستجو کنید`}
+          aria-label="جستجوی صندوق"
+          className="h-16 w-full rounded-2xl border border-white/15 bg-[#080b10]/90 pr-12 pl-36 text-sm text-white shadow-[0_18px_60px_rgba(0,0,0,0.42)] outline-none backdrop-blur-xl transition placeholder:text-[#9aa3af] focus:border-[#55f991]/70 focus:shadow-[0_0_28px_rgba(85,249,145,0.14)] sm:text-base"
+          style={{ fontWeight: 600 }}
+        />
+        <button
+          type="submit"
+          disabled={!results.length}
+          className="absolute left-2 top-2 h-12 min-w-28 rounded-xl border border-[#55f991] bg-[#55f991] px-4 text-xs text-[#04110a] shadow-[0_0_18px_rgba(85,249,145,0.32)] transition hover:bg-[#76ffab] hover:shadow-[0_0_24px_rgba(85,249,145,0.46)] disabled:cursor-default disabled:opacity-70 sm:min-w-32 sm:text-sm"
+          style={{ fontWeight: 900 }}
+        >
+          یافتن صندوق
+        </button>
+      </form>
+
+      {focused && query.trim().length >= 2 && (
+        <div className="absolute right-0 left-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-white/15 bg-[#080b10]/98 shadow-2xl backdrop-blur-xl">
+          {results.length ? results.map((fund) => (
+            <button
+              key={`${fund.regNo || fund.name}-${fund.symbol || ''}`}
+              type="button"
+              onMouseDown={(event) => event.preventDefault()}
+              onClick={() => openFund(fund)}
+              className="flex w-full items-center justify-between gap-4 border-b border-white/[0.06] px-4 py-3 text-right transition last:border-0 hover:bg-emerald-400/[0.08]"
+            >
+              <span className="min-w-0">
+                <span className="block truncate text-sm text-white" style={{ fontWeight: 900 }}>{fund.name}</span>
+                <span className="mt-1 block truncate text-xs text-[#93A1B5]">{fund.manager}</span>
+              </span>
+              <span className="shrink-0 rounded-lg border border-emerald-300/20 bg-emerald-400/10 px-2 py-1 text-xs text-emerald-200">
+                {fund.symbol || 'بدون نماد'}
+              </span>
+            </button>
+          )) : (
+            <p className="px-4 py-5 text-center text-sm text-[#93A1B5]">صندوقی با این نام یا نماد پیدا نشد.</p>
+          )}
+        </div>
+      )}
+    </div>
+  )
+}
 
 export default function Hero() {
   const ref = useRef(null)
+  const [videoEnabled, setVideoEnabled] = useState(false)
   const { scrollY } = useScroll()
-  const opacity = useTransform(scrollY, [0, 400], [1, 0])
-  const contentY = useTransform(scrollY, [0, 400], [0, 60])
+  const opacity = useTransform(scrollY, [0, 520], [1, 0])
+  const contentY = useTransform(scrollY, [0, 520], [0, 44])
+
+  useEffect(() => {
+    const desktop = window.matchMedia('(min-width: 768px)')
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)')
+    let ready = false
+    let timer
+    const update = () => setVideoEnabled(ready && desktop.matches && !reducedMotion.matches)
+    const deferVideo = () => {
+      timer = window.setTimeout(() => { ready = true; update() }, 4500)
+    }
+    if (document.readyState === 'complete') deferVideo()
+    else window.addEventListener('load', deferVideo, { once: true })
+    desktop.addEventListener('change', update)
+    reducedMotion.addEventListener('change', update)
+    return () => {
+      window.clearTimeout(timer)
+      window.removeEventListener('load', deferVideo)
+      desktop.removeEventListener('change', update)
+      reducedMotion.removeEventListener('change', update)
+    }
+  }, [])
 
   return (
-    <section
-      ref={ref}
-      className="relative min-h-[100svh] flex items-center justify-center overflow-hidden"
-    >
-      {/* Video background */}
+    <section ref={ref} className="relative flex min-h-[690px] items-center justify-center overflow-hidden sm:min-h-[760px] lg:min-h-[820px] lg:h-[88svh]">
       <div className="absolute inset-0 z-0">
-        <video
-          className="w-full h-full object-cover"
-          style={{ objectPosition: '30% center' }}
-          autoPlay
-          muted
-          loop
-          playsInline
-          preload="metadata"
-        >
-          <source src="/assets/grok-f50e1a24-4cc4-4f36-8ced-d1d26b81ab54-720p.mp4" type="video/mp4" />
-        </video>
-
-        {/* Base darkening overlay for global contrast */}
-        <div className="absolute inset-0 bg-space/30" />
-
-        {/* Radial spotlight behind text — boosts contrast where the headline sits */}
-        <div
-          className="absolute inset-0"
-          style={{
-            background:
-              'radial-gradient(ellipse 60% 50% at 50% 45%, rgba(5,8,15,0.65) 0%, rgba(5,8,15,0.3) 50%, transparent 80%)',
-          }}
-        />
-
-        {/* Top + bottom gradient fades */}
-        <div className="absolute top-0 left-0 right-0 h-32 bg-gradient-to-b from-space/90 to-transparent" />
-        <div className="absolute bottom-0 left-0 right-0 h-48 bg-gradient-to-t from-space to-transparent" />
-
-        {/* Subtle nebula tint */}
-        <div className="absolute inset-0 opacity-25 pointer-events-none">
-          <div className="absolute top-1/4 right-1/4 w-96 h-96 rounded-full bg-neon-violet/20 blur-[120px]" />
-          <div className="absolute bottom-1/4 left-1/4 w-80 h-80 rounded-full bg-neon-cyan/15 blur-[100px]" />
-        </div>
+        {videoEnabled ? (
+          <video
+            className="h-full w-full object-cover"
+            style={{ objectPosition: '30% center' }}
+            autoPlay
+            muted
+            loop
+            playsInline
+            preload="metadata"
+            poster="/assets/grok-3c3a8163-10d9-429c-8d68-49574bc2ff3a.jpg"
+          >
+            <source src="/assets/grok-f50e1a24-4cc4-4f36-8ced-d1d26b81ab54-720p.mp4" type="video/mp4" />
+          </video>
+        ) : (
+          <img
+            src="/assets/grok-3c3a8163-10d9-429c-8d68-49574bc2ff3a.jpg"
+            alt="پس‌زمینه ابزار تحلیل صندوق‌های سرمایه‌گذاری رصد"
+            width="1792"
+            height="1008"
+            fetchPriority="high"
+            decoding="async"
+            className="h-full w-full object-cover"
+            style={{ objectPosition: '30% center' }}
+          />
+        )}
+        <div className="absolute inset-0 bg-[#07050e]/65" />
+        <div className="absolute inset-x-0 top-0 h-36 bg-[#05080f]/55" />
+        <div className="absolute inset-x-0 bottom-0 h-44 bg-[#05080f]/65" />
       </div>
 
-      {/* Stars */}
-      <div className="absolute inset-0 z-[1] pointer-events-none">
-        {stars.map((s) => (
-          <div
-            key={s.id}
+      <div className="pointer-events-none absolute inset-0 z-[1]">
+        {stars.map((star) => (
+          <span
+            key={star.id}
             className="absolute rounded-full bg-white animate-twinkle"
             style={{
-              left: `${s.x}%`,
-              top: `${s.y}%`,
-              width: `${s.size}px`,
-              height: `${s.size}px`,
-              animationDelay: `${s.delay}s`,
-              animationDuration: `${s.duration}s`,
-            }}
-          />
-        ))}
-        {shootingStars.map((s) => (
-          <div
-            key={s.id}
-            className="absolute w-24 h-px opacity-0"
-            style={{
-              top: `${s.top}%`,
-              right: `${s.right}%`,
-              background: 'linear-gradient(90deg, transparent, #00D4FF, white)',
-              animation: `shoot 4s ease-in ${s.delay}s infinite`,
+              left: `${star.x}%`,
+              top: `${star.y}%`,
+              width: `${star.size}px`,
+              height: `${star.size}px`,
+              animationDelay: `${star.delay}s`,
+              animationDuration: `${star.duration}s`,
             }}
           />
         ))}
       </div>
 
-      {/* Main hero content */}
-      <motion.div
-        style={{ opacity, y: contentY }}
-        className="relative z-10 text-center px-5 sm:px-6 max-w-4xl mx-auto py-24"
-      >
-        {/* Badge */}
+      <motion.div style={{ opacity, y: contentY }} className="relative z-10 mx-auto w-full max-w-7xl px-3 pb-14 pt-20 text-center sm:px-6 sm:pb-20 sm:pt-24">
+        <div className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[22rem] w-[min(82vw,54rem)] -translate-x-1/2 -translate-y-1/2 rounded-[50%] border border-[#55f991]/10 shadow-[0_0_90px_rgba(85,249,145,0.1)]" />
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="inline-flex items-center gap-2 mb-6 px-4 py-2 rounded-full border border-neon-cyan/40 bg-space/60 backdrop-blur-md"
+          transition={{ duration: 0.5 }}
+          className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#080b10]/70 px-4 py-2 text-white/90 backdrop-blur-md"
         >
-          <span className="w-2 h-2 rounded-full bg-neon-cyan animate-pulse" />
-          <span className="text-neon-cyan text-xs sm:text-sm font-dana" style={{ fontWeight: 600 }}>
-            پلتفرم هوشمند تحلیل بازار سرمایه
-          </span>
+          <span className="h-2 w-2 rounded-full bg-[#55f991] shadow-[0_0_12px_rgba(85,249,145,0.65)]" />
+          <span className="text-xs text-white/90 sm:text-sm" style={{ fontWeight: 700 }}>داده و ابزار تحلیل صندوق‌های سرمایه‌گذاری ایران</span>
         </motion.div>
 
-        {/* Headline */}
         <motion.h1
-          initial={{ opacity: 0, y: 30 }}
+          initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.1 }}
-          className="text-[2.5rem] leading-[1.15] sm:text-6xl lg:text-7xl font-dana mb-5"
-          style={{ fontWeight: 900, textShadow: '0 2px 30px rgba(5,8,15,0.9)' }}
+          transition={{ duration: 0.65, delay: 0.08 }}
+          className="hero-title-accent relative mb-7 text-[2.2rem] leading-[1.25] text-white sm:text-5xl lg:whitespace-nowrap lg:text-[clamp(2.55rem,3.55vw,3.55rem)]"
+          style={{ fontWeight: 950, textShadow: '0 4px 34px rgba(5,3,12,0.98)' }}
         >
-          <span className="text-white">بازار را </span>
-          <span
-            className="text-neon-cyan"
-            style={{ textShadow: '0 0 40px rgba(0,212,255,0.7), 0 0 80px rgba(0,212,255,0.3)' }}
-          >
-            رصد
-          </span>
-          <span className="text-white"> کنید</span>
+          <span className="text-[#55f991] [text-shadow:0_0_18px_rgba(85,249,145,.38)]">رصد</span> <span className="text-white/45">|</span> صفر تا صد صندوق‌های سرمایه‌گذاری
         </motion.h1>
 
-        {/* Subheadline */}
-        <motion.p
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.15 }}
-          className="text-lg sm:text-2xl lg:text-3xl text-white/90 font-dana mb-5"
-          style={{ fontWeight: 600, textShadow: '0 2px 20px rgba(5,8,15,0.9)' }}
-        >
-          با دقت رصدخانه، با سرعت نور
-        </motion.p>
-
-        {/* Description */}
-        <motion.p
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.2 }}
-          className="text-white/75 text-sm sm:text-base lg:text-lg max-w-xl mx-auto mb-9 leading-relaxed font-dana"
-          style={{ fontWeight: 600, textShadow: '0 1px 12px rgba(5,8,15,0.9)' }}
-        >
-          سایت رصد، پایگاه داده و ابزار تحلیل صندوق‌های سرمایه‌گذاری ایران است؛
-          مقایسه هوشمند، رتبه‌بندی و اطلاعات شفاف برای تصمیم‌های بهتر.
-        </motion.p>
-
-        {/* CTAs */}
         <motion.div
-          initial={{ opacity: 0, y: 20 }}
+          initial={{ opacity: 0, y: 18 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.7, delay: 0.3 }}
-          className="flex flex-col sm:flex-row items-center justify-center gap-3 sm:gap-4"
+          transition={{ duration: 0.6, delay: 0.2 }}
         >
-          <a
-            href="#funds"
-            className="group relative w-full sm:w-auto px-8 py-4 rounded-xl font-dana text-space text-base cursor-pointer overflow-hidden transition-all duration-300 hover:scale-105"
-            style={{
-              fontWeight: 900,
-              background: 'linear-gradient(135deg, #00D4FF, #7C3AED)',
-              boxShadow: '0 0 30px rgba(0,212,255,0.4), 0 0 60px rgba(0,212,255,0.1)',
-            }}
-          >
-            <span className="relative z-10">مشاهده صندوق‌ها</span>
-            <div className="absolute inset-0 bg-white opacity-0 group-hover:opacity-10 transition-opacity duration-300" />
-          </a>
-          <a
-            href="#features"
-            className="w-full sm:w-auto px-8 py-4 rounded-xl font-dana text-white text-base cursor-pointer border border-neon-cyan/40 bg-space/50 backdrop-blur-md hover:border-neon-cyan/70 hover:bg-neon-cyan/10 transition-all duration-300 hover:scale-105"
-            style={{ fontWeight: 600 }}
-          >
-            چرا رصد؟
-          </a>
+          <HeroSearch />
         </motion.div>
-      </motion.div>
 
-      {/* Scroll indicator */}
-      <motion.div
-        initial={{ opacity: 0 }}
-        animate={{ opacity: 1 }}
-        transition={{ delay: 1.2 }}
-        className="absolute bottom-7 left-1/2 -translate-x-1/2 z-10 flex flex-col items-center gap-2"
-      >
-        <span className="text-[0.7rem] text-white/60 font-dana" style={{ fontWeight: 600 }}>
-          اسکرول کنید
-        </span>
         <motion.div
-          animate={{ y: [0, 8, 0] }}
-          transition={{ duration: 1.5, repeat: Infinity, ease: 'easeInOut' }}
-          className="w-5 h-8 rounded-full border border-neon-cyan/50 flex items-start justify-center pt-1"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.5, delay: 0.32 }}
+          className="mt-5 flex flex-col items-center justify-center gap-2.5 sm:flex-row"
         >
-          <div className="w-1 h-2 rounded-full bg-neon-cyan" />
+          <Link to="/compare" className="inline-flex h-12 w-48 items-center justify-center gap-2 rounded-xl border border-[#55f991]/45 bg-[#55f991]/10 px-4 text-xs text-[#d8ffe6] backdrop-blur-md transition hover:border-[#55f991]/75 hover:bg-[#55f991]/15 sm:text-sm" style={{ fontWeight: 850 }}>
+            <BarChart3 size={17} /> مقایسه صندوق‌ها
+          </Link>
+          <a href="#funds" className="inline-flex h-12 w-48 items-center justify-center gap-2 rounded-xl border border-white/15 bg-black/20 px-4 text-xs text-[#c7cbd1] backdrop-blur-md transition hover:border-white/30 hover:text-white sm:text-sm" style={{ fontWeight: 800 }}>
+            برترین‌های بازار <ArrowLeft size={16} />
+          </a>
         </motion.div>
       </motion.div>
     </section>

@@ -1,0 +1,5 @@
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RASAD_DATABASE_URL=postgresql:///rasad
+
+*/15 * * * * www-data /usr/bin/flock -n /run/lock/rasad-data-health.lock /usr/bin/python3 /opt/rasad/check_data_health.py >> /var/log/rasad-data-health.log 2>&1

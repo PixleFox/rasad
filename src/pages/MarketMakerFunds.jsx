@@ -3,7 +3,7 @@ import { motion } from 'framer-motion'
 import FundsPageLayout from '../components/FundsPageLayout'
 import FundsTable from '../components/FundsTable'
 import { useRangeFunds } from '../hooks/useRangeFunds'
-import { enrichFunds, faNum, fmtSize, fmtPercent } from '../lib/fipiran'
+import { enrichFunds, faNum, fmtSize, fmtPercent, fundIdentityKey } from '../lib/fipiran'
 import FundSummary from '../components/FundSummary'
 
 const columns = [
@@ -54,7 +54,7 @@ const columns = [
 ]
 
 export default function MarketMakerFunds() {
-  const { funds, startDate, endDate, loading, error, startISO, endISO, setStartISO, setEndISO } = useRangeFunds()
+  const { funds, startDate, endDate, coverage, loading, error, startISO, endISO, setStartISO, setEndISO } = useRangeFunds()
 
   const rows = useMemo(() => {
     const filtered = funds.filter((f) => f.type === 11)
@@ -75,6 +75,7 @@ export default function MarketMakerFunds() {
       endISO={endISO}
       setStartISO={setStartISO}
       setEndISO={setEndISO}
+      coverage={coverage}
     >
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.4 }}>
         <FundSummary rows={rows} loading={loading} />
@@ -87,7 +88,7 @@ export default function MarketMakerFunds() {
           error={error}
           onRetry={() => setStartISO((d) => d)}
           emptyText="صندوق بازارگردانی یافت نشد."
-          rowKey={(f) => f.regNo}
+          rowKey={(f) => fundIdentityKey(f)}
         />
       </motion.div>
     </FundsPageLayout>

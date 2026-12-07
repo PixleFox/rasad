@@ -2,7 +2,7 @@
 import argparse
 import json
 
-from fipiran_store import date_range, fetch_days
+from fipiran_store import date_range, fetch_days, warm_compare_cache
 
 
 def main():
@@ -12,11 +12,13 @@ def main():
     parser.add_argument('--refresh', action='store_true')
     args = parser.parse_args()
     results, errors = fetch_days(date_range(max(1, args.days)), refresh=args.refresh, workers=args.workers)
+    warmed = warm_compare_cache()
     print(json.dumps({
         'ok': not errors,
         'storedDays': len(results),
         'failedDays': len(errors),
         'errors': errors,
+        'warmedCompareDates': warmed,
     }, ensure_ascii=False))
 
 

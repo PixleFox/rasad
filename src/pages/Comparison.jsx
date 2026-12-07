@@ -1,10 +1,12 @@
 import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { useRangeFunds } from '../hooks/useRangeFunds'
-import { enrichFunds, FUND_TYPES, faNum, fmtSize, fmtPercent } from '../lib/fipiran'
+import { Link } from 'react-router-dom'
+import { useLightRangeFunds } from '../hooks/useLightRangeFunds'
+import { enrichFunds, FUND_TYPES, faNum, fmtSize, fmtPercent, fundIdentityKey, fundPagePath } from '../lib/fipiran'
 import { ScorePill, RiskMeter } from '../components/FundsTable'
 import RangePicker from '../components/RangePicker'
 import { useMarketBubbles } from '../hooks/useMarketBubbles'
+import FundCapacityBadge from '../components/FundCapacityBadge'
 
 // ── Parameter definitions ─────────────────────────────────────────────────────
 // Each row: { key, label, getValue, format, render, higherBetter, onlyTypes, excludeTypes, section }
@@ -74,7 +76,7 @@ function FundSearch({ allFunds, selectedFunds, onAdd, loading }) {
     return allFunds
       .filter(f => {
         const nameMatch = f.name.toLowerCase().includes(q) || (f.symbol || '').toLowerCase().includes(q)
-        const alreadySelected = selectedFunds.some(s => s.regNo === f.regNo)
+        const alreadySelected = selectedFunds.some(s => fundIdentityKey(s) === fundIdentityKey(f))
         return nameMatch && !alreadySelected
       })
       .slice(0, 12)
@@ -136,7 +138,7 @@ function FundSearch({ allFunds, selectedFunds, onAdd, loading }) {
               const typeMismatch = lockedType && f.type !== lockedType
               return (
                 <button
-                  key={f.regNo}
+                  key={fundIdentityKey(f)}
                   onClick={() => !typeMismatch && handleAdd(f)}
                   disabled={typeMismatch}
                   className={`w-full flex items-center justify-between px-4 py-3 text-right border-b border-neon-cyan/5 last:border-0 transition-colors duration-100 ${
@@ -194,9 +196,12 @@ function FundHeader({ fund, onRemove, isWinner }) {
           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
         </svg>
       </button>
-      <p className="text-text-primary text-sm font-dana leading-snug mt-1 mb-1 pl-5" style={{ fontWeight: 900 }}>
-        {fund.name}
-      </p>
+      <div className="mt-1 mb-1 flex items-center gap-1.5 pl-5">
+        <Link to={fundPagePath(fund)} state={{ fund }} className="min-w-0 truncate text-sm leading-snug text-text-primary hover:text-neon-cyan font-dana" style={{ fontWeight: 900 }}>
+          {fund.name}
+        </Link>
+        <FundCapacityBadge fund={fund} />
+      </div>
       <p className="text-text-muted text-xs font-dana truncate" style={{ fontWeight: 600 }}>
         {fund.manager}
       </p>
@@ -221,7 +226,7 @@ const SECTION_COLORS = {
 }
 
 export default function Comparison() {
-  const { funds, startDate, endDate, loading, error, startISO, endISO, setStartISO, setEndISO } = useRangeFunds()
+  const { funds, startDate, endDate, loading, error, startISO, endISO, setStartISO, setEndISO } = useLightRangeFunds()
   const [selectedFunds, setSelectedFunds] = useState([])
 
   const lockedType = selectedFunds[0]?.type ?? null
@@ -229,12 +234,12 @@ export default function Comparison() {
   const handleAdd = useCallback((fund) => {
     if (selectedFunds.length >= 5) return
     if (lockedType && fund.type !== lockedType) return
-    if (selectedFunds.some(s => s.regNo === fund.regNo)) return
+    if (selectedFunds.some(s => fundIdentityKey(s) === fundIdentityKey(fund))) return
     setSelectedFunds(prev => [...prev, fund])
   }, [selectedFunds, lockedType])
 
-  const handleRemove = useCallback((regNo) => {
-    setSelectedFunds(prev => prev.filter(f => f.regNo !== regNo))
+  const handleRemove = useCallback((fundKey) => {
+    setSelectedFunds(prev => prev.filter(f => fundIdentityKey(f) !== fundKey))
   }, [])
 
   // Enrich selected funds against all peers of same type (so score is relative to all peers)
@@ -247,14 +252,15 @@ export default function Comparison() {
       return enrichFunds(arr, iso)
     }}
     const enrichedAll = enrichFunds(allPeers, endDate || endISO)
-    return enrichedAll.filter(f => selectedFunds.some(s => s.regNo === f.regNo))
+    return enrichedAll.filter(f => selectedFunds.some(s => fundIdentityKey(s) === fundIdentityKey(f)))
   }, [funds, selectedFunds, endDate, endISO])
   const marketSelected = useMarketBubbles(enrichedSelected)
 
   // Determine winner (highest rasadScore)
-  const winnerRegNo = useMemo(() => {
+  const winnerFundKey = useMemo(() => {
     if (marketSelected.length < 2) return null
-    return marketSelected.reduce((best, f) => f.rasadScore > (best?.rasadScore ?? -1) ? f : best, null)?.regNo
+    const winner = marketSelected.reduce((best, f) => f.rasadScore > (best?.rasadScore ?? -1) ? f : best, null)
+    return winner ? fundIdentityKey(winner) : null
   }, [marketSelected])
 
   // Filter params for current type
@@ -278,7 +284,7 @@ export default function Comparison() {
       if (validValues.length === 0) continue
       const target = param.higherBetter ? Math.max(...validValues) : Math.min(...validValues)
       const bestIdx = numericValues.findIndex(v => v === target)
-      if (bestIdx !== -1) map[param.key] = marketSelected[bestIdx]?.regNo
+      if (bestIdx !== -1) map[param.key] = fundIdentityKey(marketSelected[bestIdx])
     }
     return map
   }, [activeParams, marketSelected])
@@ -286,7 +292,7 @@ export default function Comparison() {
   const sections = [...new Set(activeParams.map(p => p.section))]
 
   return (
-    <div className="min-h-screen bg-space pt-20 pb-16 relative overflow-hidden" dir="rtl">
+    <div className="min-h-screen bg-space pt-20 pb-16 relative overflow-hidden" dir="rtl" data-speed-release="2">
       {/* Background blobs */}
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute top-20 right-10 w-96 h-96 rounded-full opacity-5 blur-3xl" style={{ background: 'radial-gradient(circle, #00D4FF, transparent)' }} />
@@ -334,7 +340,7 @@ export default function Comparison() {
             className="text-center py-24">
             <div className="text-5xl mb-4">🔭</div>
             <p className="text-text-muted font-dana text-sm" style={{ fontWeight: 600 }}>
-              {loading ? 'در حال دریافت داده‌ها از فیپیران...' : 'برای شروع، یک صندوق جستجو کنید'}
+              {loading ? 'در حال دریافت داده‌ها از پایگاه داده رصد...' : 'برای شروع، یک صندوق جستجو کنید'}
             </p>
             {loading && (
               <div className="mt-3 flex justify-center">
@@ -358,11 +364,11 @@ export default function Comparison() {
                     </th>
                     {/* Fund columns */}
                     {marketSelected.map(f => (
-                      <th key={f.regNo} className="py-3 px-3 text-center" style={{ minWidth: 190 }}>
+                      <th key={fundIdentityKey(f)} className="py-3 px-3 text-center" style={{ minWidth: 190 }}>
                         <FundHeader
                           fund={f}
-                          onRemove={() => handleRemove(f.regNo)}
-                          isWinner={f.regNo === winnerRegNo}
+                          onRemove={() => handleRemove(fundIdentityKey(f))}
+                          isWinner={fundIdentityKey(f) === winnerFundKey}
                         />
                       </th>
                     ))}
@@ -394,10 +400,10 @@ export default function Comparison() {
 
                         {/* Value cells */}
                         {marketSelected.map(f => {
-                          const isBest = bestMap[param.key] === f.regNo && marketSelected.length > 1
+                          const isBest = bestMap[param.key] === fundIdentityKey(f) && marketSelected.length > 1
                           return (
                             <td
-                              key={f.regNo}
+                              key={fundIdentityKey(f)}
                               className="py-3.5 px-4 text-center"
                               style={{
                                 background: isBest ? 'rgba(0,255,157,0.05)' : undefined,
@@ -426,7 +432,7 @@ export default function Comparison() {
             </div>
 
             <p className="text-center text-text-muted text-xs font-dana mt-5" style={{ fontWeight: 600 }}>
-              منبع: فیپیران · ★ بهترین مقدار در هر ردیف · شاخص رصد نسبت به همه صندوق‌های هم‌نوع محاسبه می‌شود
+              ★ بهترین مقدار در هر ردیف · شاخص رصد نسبت به همه صندوق‌های هم‌نوع محاسبه می‌شود
             </p>
           </motion.div>
         )}

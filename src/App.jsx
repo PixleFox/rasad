@@ -1,90 +1,135 @@
-import { BrowserRouter, Routes, Route, Outlet } from 'react-router-dom'
-import { useEffect } from 'react'
-import { fetchFundCompare, todayISO, monthsBeforeISO } from './lib/fipiran'
+import { BrowserRouter, Routes, Route, Outlet, useLocation } from 'react-router-dom'
+import { lazy, Suspense } from 'react'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
-import Home from './pages/Home'
-import Aggregate from './pages/Aggregate'
-import FixedIncome from './pages/FixedIncome'
-import Equity from './pages/Equity'
-import Mixed from './pages/Mixed'
-import Commodity from './pages/Commodity'
-import Leveraged from './pages/Leveraged'
-import Index from './pages/Index'
-import Sector from './pages/Sector'
-import Managers from './pages/Managers'
-import ManagerDashboard from './pages/ManagerDashboard'
-import Marketing from './pages/Marketing'
-import Comparison from './pages/Comparison'
-import About from './pages/About'
-import Blog from './pages/Blog'
-import BlogPost from './pages/BlogPost'
-import Ranking from './pages/Ranking'
-import Triggers from './pages/Triggers'
-import LiveFlow from './pages/LiveFlow'
-import MarketMakerFunds from './pages/MarketMakerFunds'
-import VentureFunds from './pages/VentureFunds'
-import OtherFunds from './pages/OtherFunds'
 import ScrollToTop from './components/ScrollToTop'
-import AdminLeads from './pages/AdminLeads'
-import Recommendation from './pages/Recommendation'
 import Seo from './components/Seo'
 
-function MainLayout() {
+const Home = lazy(() => import('./pages/Home'))
+const Aggregate = lazy(() => import('./pages/Aggregate'))
+const FlowCorrelations = lazy(() => import('./pages/FlowCorrelations'))
+const FixedIncome = lazy(() => import('./pages/FixedIncome'))
+const MonthlyDividendFixedIncome = lazy(() => import('./pages/MonthlyDividendFixedIncome'))
+const BankFixedIncome = lazy(() => import('./pages/BankFixedIncome'))
+const InvestmentFundProfitCalculator = lazy(() => import('./pages/InvestmentFundProfitCalculator'))
+const Equity = lazy(() => import('./pages/Equity'))
+const Mixed = lazy(() => import('./pages/Mixed'))
+const Commodity = lazy(() => import('./pages/Commodity'))
+const GoldFundBubble = lazy(() => import('./pages/GoldFundBubble'))
+const SilverFundBubble = lazy(() => import('./pages/SilverFundBubble'))
+const Leveraged = lazy(() => import('./pages/Leveraged'))
+const LeveragedPortfolio = lazy(() => import('./pages/LeveragedPortfolio'))
+const TwoXPortfolio = lazy(() => import('./pages/TwoXPortfolio'))
+const Index = lazy(() => import('./pages/Index'))
+const Sector = lazy(() => import('./pages/Sector'))
+const Managers = lazy(() => import('./pages/Managers'))
+const ManagerDashboard = lazy(() => import('./pages/ManagerDashboard'))
+const ManagerRankHistory = lazy(() => import('./pages/ManagerRankHistory'))
+const Benchmark = lazy(() => import('./pages/Benchmark'))
+const Marketing = lazy(() => import('./pages/Marketing'))
+const B2BMarketing = lazy(() => import('./pages/B2BMarketing'))
+const FundHolders = lazy(() => import('./pages/FundHolders'))
+const MarketingFund = lazy(() => import('./pages/MarketingFund'))
+const Comparison = lazy(() => import('./pages/Comparison'))
+const About = lazy(() => import('./pages/About'))
+const Blog = lazy(() => import('./pages/Blog'))
+const BlogPost = lazy(() => import('./pages/BlogPost'))
+const Ranking = lazy(() => import('./pages/Ranking'))
+const Triggers = lazy(() => import('./pages/Triggers'))
+const LiveFlow = lazy(() => import('./pages/LiveFlow'))
+const MarketMakerFunds = lazy(() => import('./pages/MarketMakerFunds'))
+const VentureFunds = lazy(() => import('./pages/VentureFunds'))
+const OtherFunds = lazy(() => import('./pages/OtherFunds'))
+const FundDetail = lazy(() => import('./pages/FundDetail'))
+const AdminLeads = lazy(() => import('./pages/AdminLeads'))
+const AdminData = lazy(() => import('./pages/AdminData'))
+const Recommendation = lazy(() => import('./pages/Recommendation'))
+const RiskMethodology = lazy(() => import('./pages/RiskMethodology'))
+const Options = lazy(() => import('./pages/Options'))
+
+function PageLoader() {
   return (
-    <div className="min-h-screen bg-space pb-20 font-dana lg:pb-0" dir="rtl">
+    <main className="min-h-[65vh] grid place-items-center px-4">
+      <div className="flex items-center gap-3 text-neon-cyan font-dana" style={{ fontWeight: 800 }}>
+        <span className="h-4 w-4 rounded-full border-2 border-neon-cyan/30 border-t-neon-cyan animate-spin" />
+        در حال بارگذاری...
+      </div>
+    </main>
+  )
+}
+
+function MainLayout() {
+  const location = useLocation()
+  return (
+    <div className="min-h-screen min-w-0 overflow-x-clip bg-space pb-[calc(5rem+env(safe-area-inset-bottom))] font-dana xl:pb-0" dir="rtl">
       <Navbar />
-      <Outlet />
+      <Suspense fallback={<PageLoader />}>
+        <Outlet key={location.pathname} />
+      </Suspense>
       <Footer />
     </div>
   )
 }
 
 export default function App() {
-  useEffect(() => {
-    const today = todayISO()
-    fetchFundCompare(today).catch(() => {})
-    fetchFundCompare(monthsBeforeISO(today, 1)).catch(() => {})
-  }, [])
-
   return (
     <BrowserRouter>
       <ScrollToTop />
       <Seo />
-      <Routes>
-        {/* Standalone pages — no navbar/footer */}
-        <Route path="/triggers" element={<Triggers />} />
+      <Suspense fallback={<PageLoader />}>
+        <Routes>
+          {/* Standalone pages — no navbar/footer */}
+          <Route path="/triggers" element={<Triggers />} />
+          <Route path="/marketing/b2b" element={<B2BMarketing />} />
 
-        {/* Main layout pages */}
-        <Route element={<MainLayout />}>
-          <Route path="/" element={<Home />} />
-          <Route path="/aggregate" element={<Aggregate />} />
-          <Route path="/funds/fixed-income" element={<FixedIncome />} />
-          <Route path="/funds/equity" element={<Equity />} />
-          <Route path="/funds/mixed" element={<Mixed />} />
-          <Route path="/funds/commodity" element={<Commodity />} />
-          <Route path="/funds/leveraged" element={<Leveraged />} />
-          <Route path="/funds/index-fund" element={<Index />} />
-          <Route path="/funds/sector" element={<Sector />} />
-          <Route path="/funds/market-maker" element={<MarketMakerFunds />} />
-          <Route path="/funds/venture" element={<VentureFunds />} />
-          <Route path="/funds/other" element={<OtherFunds />} />
-          <Route path="/live-flow" element={<LiveFlow />} />
-          <Route path="/managers" element={<Managers />} />
-          <Route path="/managers/:managerId" element={<ManagerDashboard />} />
-          <Route path="/marketing" element={<Marketing />} />
-          <Route path="/compare" element={<Comparison />} />
-          <Route path="/about" element={<About />} />
-          <Route path="/blog" element={<Blog />} />
-          <Route path="/blog/:slug" element={<BlogPost />} />
-          <Route path="/ranking" element={<Ranking />} />
-          <Route path="/admin/leads" element={<AdminLeads />} />
-          <Route path="/recommendation" element={<Recommendation />} />
-          <Route path="/risk-assessment" element={<Recommendation />} />
-          <Route path="/risk-test" element={<Recommendation />} />
-          <Route path="/risk-profile-test" element={<Recommendation />} />
-        </Route>
-      </Routes>
+          {/* Main layout pages */}
+          <Route element={<MainLayout />}>
+            <Route path="/" element={<Home />} />
+            <Route path="/aggregate" element={<Aggregate />} />
+            <Route path="/aggregate/correlations" element={<FlowCorrelations />} />
+            <Route path="/funds/fixed-income" element={<FixedIncome />} />
+            <Route path="/best-monthly-dividend-fixed-income-funds" element={<MonthlyDividendFixedIncome />} />
+            <Route path="/highest-bank-investment-fund-return" element={<BankFixedIncome />} />
+            <Route path="/investment-fund-profit-calculator" element={<InvestmentFundProfitCalculator />} />
+            <Route path="/funds/equity" element={<Equity />} />
+            <Route path="/funds/mixed" element={<Mixed />} />
+            <Route path="/funds/commodity" element={<Commodity />} />
+            <Route path="/gold-fund-bubble" element={<GoldFundBubble />} />
+            <Route path="/silver-fund-bubble" element={<SilverFundBubble />} />
+            <Route path="/funds/leveraged" element={<Leveraged />} />
+            <Route path="/leveraged-fund-portfolio" element={<LeveragedPortfolio />} />
+            <Route path="/two-x-fund-portfolio" element={<TwoXPortfolio />} />
+            <Route path="/funds/index-fund" element={<Index />} />
+            <Route path="/funds/sector" element={<Sector />} />
+            <Route path="/funds/market-maker" element={<MarketMakerFunds />} />
+            <Route path="/funds/venture" element={<VentureFunds />} />
+            <Route path="/funds/other" element={<OtherFunds />} />
+            <Route path="/fund/:fundSlug" element={<FundDetail />} />
+            <Route path="/live-flow" element={<LiveFlow />} />
+            <Route path="/options" element={<Options />} />
+            <Route path="/managers" element={<Managers />} />
+            <Route path="/managers/rank-history" element={<ManagerRankHistory />} />
+            <Route path="/benchmark" element={<Benchmark />} />
+            <Route path="/benchmark/managers" element={<Benchmark variant="manager" />} />
+            <Route path="/managers/:managerId" element={<ManagerDashboard />} />
+            <Route path="/marketing" element={<Marketing />} />
+            <Route path="/marketing/holders" element={<FundHolders />} />
+            <Route path="/marketing/fund/:fundSlug" element={<MarketingFund />} />
+            <Route path="/compare" element={<Comparison />} />
+            <Route path="/about" element={<About />} />
+            <Route path="/blog" element={<Blog />} />
+            <Route path="/blog/:slug" element={<BlogPost />} />
+            <Route path="/ranking" element={<Ranking />} />
+            <Route path="/admin/leads" element={<AdminLeads />} />
+            <Route path="/admin/data" element={<AdminData />} />
+            <Route path="/recommendation" element={<Recommendation />} />
+            <Route path="/risk-assessment" element={<Recommendation />} />
+            <Route path="/risk-assessment/methodology" element={<RiskMethodology />} />
+            <Route path="/risk-test" element={<Recommendation />} />
+            <Route path="/risk-profile-test" element={<Recommendation />} />
+          </Route>
+        </Routes>
+      </Suspense>
     </BrowserRouter>
   )
 }

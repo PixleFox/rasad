@@ -1,0 +1,5 @@
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RASAD_DATABASE_URL=postgresql:///rasad
+
+30 22 * * * root /usr/bin/flock -n /run/lock/rasad-postgres-backup.lock /opt/rasad/backup_postgres.sh >> /var/log/rasad-postgres-backup.log 2>&1

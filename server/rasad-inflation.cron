@@ -1,0 +1,6 @@
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RASAD_DATABASE_URL=postgresql:///rasad
+
+# Refresh after the monthly CPI release window; flock prevents duplicate runs.
+20 7 5 * * www-data /usr/bin/flock -n /run/lock/rasad-inflation.lock /usr/bin/python3 /opt/rasad/run_data_job.py --job inflation --dataset inflation -- /usr/bin/python3 /opt/rasad/update_inflation.py >> /var/log/rasad-inflation.log 2>&1

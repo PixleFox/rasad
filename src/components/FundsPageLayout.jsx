@@ -1,7 +1,6 @@
 import { motion } from 'framer-motion'
 import RangePicker from './RangePicker'
 import { toJalali } from '../lib/fipiran'
-import FipiranLoader from './FipiranLoader'
 
 // Shared chrome for the fund-info pages: background, header with title + badge +
 // Shamsi range pickers + resolved-date subtitle. Renders children below.
@@ -13,6 +12,7 @@ export default function FundsPageLayout({
   titleTail,
   subtitle,
   loading,
+  rangePending,
   startDate,
   endDate,
   startISO,
@@ -27,7 +27,6 @@ export default function FundsPageLayout({
   const slowLoad = Boolean(startISO && new Date(`${startISO}T00:00:00`) < oneYearAgo)
   return (
     <main className="relative min-h-screen overflow-hidden">
-      <FipiranLoader loading={loading} slow={slowLoad} />
       {/* Background */}
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute top-0 left-1/3 w-[600px] h-[400px] bg-neon-violet/10 blur-[140px] rounded-full" />
@@ -54,7 +53,7 @@ export default function FundsPageLayout({
         />
       )}
 
-      <div className="relative z-10 mx-auto max-w-6xl px-2 pb-12 pt-16 sm:px-6 sm:pb-20 sm:pt-24 lg:pb-24 lg:pt-28">
+      <div className="relative z-10 mx-auto max-w-6xl px-3 pb-12 pt-20 sm:px-6 sm:pb-20 sm:pt-24 lg:pb-24 lg:pt-28">
         {/* Header */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -78,10 +77,10 @@ export default function FundsPageLayout({
               {titleTail}
             </h1>
             <p className="mt-2 max-w-xl text-xs leading-6 text-text-muted sm:mt-3 sm:text-base" style={{ fontWeight: 600 }}>
-              {loading ? (
-                <span className="inline-flex items-center gap-2 text-neon-cyan">
+              {loading || rangePending ? (
+                <span role="status" className="inline-flex items-center gap-2 text-neon-cyan">
                   <span className="w-3 h-3 rounded-full border-2 border-neon-cyan/30 border-t-neon-cyan animate-spin" />
-                  {slowLoad ? 'دریافت این بازه قدیمی کمی زمان می‌برد…' : 'در حال دریافت داده از پایگاه داده رصد…'}
+                  {rangePending ? 'در حال اعمال بازهٔ جدید؛ جدول هنوز بازهٔ قبلی را نشان می‌دهد…' : slowLoad ? 'دریافت این بازه قدیمی کمی زمان می‌برد…' : 'در حال دریافت داده از پایگاه داده رصد…'}
                 </span>
               ) : (
                 <>

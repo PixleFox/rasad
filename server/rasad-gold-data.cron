@@ -1,0 +1,13 @@
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+RASAD_DATABASE_URL=postgresql:///rasad
+
+# Server clock is UTC. Refresh once every hour, including holidays and
+# overnight hours. Repeated prices are safe and preserve the official source date.
+15 * * * * www-data /usr/bin/flock -n /run/lock/rasad-ime-gold.lock /usr/bin/python3 /opt/rasad/run_data_job.py --job ime-gold --dataset ime_gold -- /usr/bin/python3 /opt/rasad/update_ime_gold_prices.py >> /var/lib/rasad/gold-portfolios/ime-hourly.log 2>&1
+
+# Checked every morning: day 2 builds each monthly snapshot; days 7 and 10
+# retry only funds whose exact month-end report is still missing.
+# A shared Codal lock prevents the two collectors from overlapping requests.
+35 6 * * * www-data /usr/bin/flock -w 5400 /run/lock/rasad-codal.lock /usr/bin/python3 /opt/rasad/run_data_job.py --job codal-gold --dataset gold_portfolios -- /usr/bin/python3 /opt/rasad/run_gold_portfolio_monthly.py >> /var/lib/rasad/gold-portfolios/codal-monthly.log 2>&1
+20 7 * * * www-data /usr/bin/flock -w 5400 /run/lock/rasad-codal.lock /usr/bin/python3 /opt/rasad/run_data_job.py --job codal-leveraged --dataset leveraged_portfolios -- /usr/bin/python3 /opt/rasad/run_leveraged_portfolio_monthly.py >> /var/lib/rasad/leveraged-portfolios/codal-monthly.log 2>&1
