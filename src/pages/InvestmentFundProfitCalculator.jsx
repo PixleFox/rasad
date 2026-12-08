@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Calculator, Check, Search, TrendingUp } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { faNum, fetchFundCompare, todayISO, toJalali } from '../lib/fipiran'
@@ -13,10 +13,51 @@ const amountCaption = (value) => {
   return money(amount)
 }
 
-function NumberField({ index, label, value, onChange, suffix, step, caption }) {
+const amountDigits = (text) => text.replace(/[۰-۹]/g, (digit) => String(digit.charCodeAt(0) - 1776))
+  .replace(/[٠-٩]/g, (digit) => String(digit.charCodeAt(0) - 1632)).replace(/[^0-9]/g, '')
+const formatAmount = (value) => value.replace(/\B(?=(\d{3})+(?!\d))/g, '٬')
+  .replace(/[0-9]/g, (digit) => '۰۱۲۳۴۵۶۷۸۹'[digit])
+
+function AmountInput({ value, onChange, ...props }) {
+  const inputRef = useRef(null)
+  const nextCaret = useRef(null)
+  useLayoutEffect(() => {
+    if (nextCaret.current === null) return
+    inputRef.current.setSelectionRange(nextCaret.current, nextCaret.current)
+    nextCaret.current = null
+  }, [value])
+
+  return <input {...props} ref={inputRef} type="text" inputMode="numeric" value={formatAmount(value)}
+    onChange={(event) => {
+      const input = event.currentTarget
+      const digits = amountDigits(input.value)
+      const before = amountDigits(input.value.slice(0, input.selectionStart)).length
+      const formatted = formatAmount(digits)
+      let caret = 0
+      for (let seen = 0; caret < formatted.length && seen < before; caret++) {
+        if (formatted[caret] !== '٬') seen++
+      }
+      if (digits === value) {
+        input.value = formatted
+        input.setSelectionRange(caret, caret)
+        return
+      }
+      nextCaret.current = caret
+      onChange(digits)
+    }} />
+}
+
+function NumberField({ index, label, value, onChange, suffix, step, caption, grouped = false }) {
+  const inputProps = {
+    'aria-label': `${index} ${label} ${suffix}`,
+    className: 'min-w-0 flex-1 bg-transparent px-4 text-left text-base text-white outline-none',
+    dir: 'ltr',
+  }
   return <label className="block">
     <span className="mb-2 flex items-center gap-2 text-xs text-slate-200" style={{ fontWeight: 850 }}><b className="grid h-5 w-5 place-items-center rounded-full bg-cyan-300/15 text-[0.65rem] text-cyan-200">{index}</b>{label}</span>
-    <span className="flex h-14 items-center overflow-hidden rounded-xl border border-white/10 bg-[#080d16] focus-within:border-cyan-300/60 focus-within:ring-2 focus-within:ring-cyan-300/10"><input aria-label={`${index} ${label} ${suffix}`} type="number" min="0" step={step} value={value} onChange={(event) => onChange(event.target.value)} className="min-w-0 flex-1 bg-transparent px-4 text-left text-base text-white outline-none" dir="ltr" /><span className="border-r border-white/10 px-3 text-xs text-slate-400">{suffix}</span></span>
+    <span className="flex h-14 items-center overflow-hidden rounded-xl border border-white/10 bg-[#080d16] focus-within:border-cyan-300/60 focus-within:ring-2 focus-within:ring-cyan-300/10">{grouped
+      ? <AmountInput {...inputProps} value={value} onChange={onChange} />
+      : <input {...inputProps} type="number" min="0" step={step} value={value} onChange={(event) => onChange(event.target.value)} />}<span className="border-r border-white/10 px-3 text-xs text-slate-400">{suffix}</span></span>
     {caption && <small className="mt-1.5 block text-[0.67rem] text-cyan-100/70">{caption}</small>}
   </label>
 }
@@ -84,7 +125,7 @@ export default function InvestmentFundProfitCalculator() {
       <div className="p-4 sm:p-7 lg:border-l lg:border-white/[0.08]">
         <div className="flex items-center justify-between gap-3"><div><p className="text-[0.68rem] text-cyan-200">فقط سه ورودی</p><h2 className="mt-1 text-xl" style={{ fontWeight: 950 }}>اطلاعات محاسبه</h2></div><span className="hidden text-[0.68rem] text-slate-500 sm:block">نتیجه خودکار محاسبه می‌شود</span></div>
         <div className="mt-5 grid gap-5 sm:grid-cols-2">
-          <div><NumberField index="۱" label="چقدر سرمایه‌گذاری می‌کنید؟" value={amount} onChange={setAmount} suffix="تومان" step="1000000" caption={amountCaption(amount)} /><QuickChoices value={amount} onChange={setAmount} items={[{ value: 10_000_000, label: '۱۰ میلیون' }, { value: 50_000_000, label: '۵۰ میلیون' }, { value: 100_000_000, label: '۱۰۰ میلیون' }, { value: 500_000_000, label: '۵۰۰ میلیون' }]} /></div>
+          <div><NumberField index="۱" label="چقدر سرمایه‌گذاری می‌کنید؟" value={amount} onChange={setAmount} suffix="تومان" grouped caption={amountCaption(amount)} /><QuickChoices value={amount} onChange={setAmount} items={[{ value: 10_000_000, label: '۱۰ میلیون' }, { value: 50_000_000, label: '۵۰ میلیون' }, { value: 100_000_000, label: '۱۰۰ میلیون' }, { value: 500_000_000, label: '۵۰۰ میلیون' }]} /></div>
           <div><NumberField index="۲" label="برای چند ماه؟" value={months} onChange={setMonths} suffix="ماه" step="1" /><QuickChoices value={months} onChange={setMonths} items={[{ value: 1, label: '۱ ماه' }, { value: 3, label: '۳ ماه' }, { value: 6, label: '۶ ماه' }, { value: 12, label: '۱ سال' }, { value: 24, label: '۲ سال' }]} /></div>
         </div>
         <div className="mt-6"><span className="mb-2 flex items-center gap-2 text-xs text-slate-200" style={{ fontWeight: 850 }}><b className="grid h-5 w-5 place-items-center rounded-full bg-cyan-300/15 text-[0.65rem] text-cyan-200">۳</b>نرخ سود را چطور وارد می‌کنید؟</span><div className="grid grid-cols-2 gap-1 rounded-xl border border-white/10 bg-[#080d16] p-1"><button type="button" onClick={() => setRateSource('manual')} className={`rounded-lg px-2 py-3 text-xs transition ${rateSource === 'manual' ? 'bg-cyan-300 text-[#061019]' : 'text-slate-400 hover:text-white'}`} style={{ fontWeight: 900 }}>نرخ دلخواه</button><button type="button" onClick={() => setRateSource('fund')} className={`rounded-lg px-2 py-3 text-xs transition ${rateSource === 'fund' ? 'bg-cyan-300 text-[#061019]' : 'text-slate-400 hover:text-white'}`} style={{ fontWeight: 900 }}>انتخاب صندوق واقعی</button></div></div>
