@@ -99,16 +99,16 @@ function CategoryFlowChart({ categories, summary, formatNumber }) {
         <div className="grid w-full grid-cols-3 gap-1.5 sm:w-auto sm:gap-2">
           <div className="min-w-0 rounded-xl border border-neon-green/15 bg-neon-green/[0.06] px-2 py-2 sm:min-w-[105px] sm:px-3">
             <span className="flex items-center gap-1 text-[0.62rem] text-text-muted"><ArrowUpRight size={13} className="text-neon-green" />کل ورود</span>
-            <strong className="mt-1 block text-sm tabular-nums text-neon-green">+{formatNumber(summary.inflow)}</strong>
+            <strong className="mt-1 block text-sm tabular-nums text-neon-green"><bdi dir="ltr">+{formatNumber(summary.inflow)}</bdi></strong>
           </div>
           <div className="min-w-0 rounded-xl border border-[#FF5B7F]/15 bg-[#FF5B7F]/[0.06] px-2 py-2 sm:min-w-[105px] sm:px-3">
             <span className="flex items-center gap-1 text-[0.62rem] text-text-muted"><ArrowDownRight size={13} className="text-[#FF5B7F]" />کل خروج</span>
-            <strong className="mt-1 block text-sm tabular-nums text-[#FF5B7F]">−{formatNumber(summary.outflow)}</strong>
+            <strong className="mt-1 block text-sm tabular-nums text-[#FF5B7F]"><bdi dir="ltr">−{formatNumber(summary.outflow)}</bdi></strong>
           </div>
           <div className="min-w-0 rounded-xl border border-white/10 bg-white/[0.035] px-2 py-2 sm:min-w-[112px] sm:px-3">
             <span className="text-[0.62rem] text-text-muted">برآیند کل</span>
             <strong className="mt-1 block text-sm tabular-nums" style={{ color: netTone }}>
-              {summary.net > 0 ? '+' : summary.net < 0 ? '−' : ''}{formatNumber(Math.abs(summary.net))}
+              <bdi dir="ltr">{summary.net > 0 ? '+' : summary.net < 0 ? '−' : ''}{formatNumber(Math.abs(summary.net))}</bdi>
             </strong>
           </div>
         </div>
@@ -129,7 +129,7 @@ function CategoryFlowChart({ categories, summary, formatNumber }) {
                       className="relative w-7 rounded-t-lg border-x border-t border-neon-green/30 bg-gradient-to-t from-neon-green/45 to-neon-green shadow-[0_-8px_25px_rgba(0,255,157,.13)] md:w-9 lg:w-10 lg:rounded-t-xl"
                       title={`${item.label}: ورود ${formatNumber(item.inflow)} میلیارد تومان`}
                     >
-                      <span className="absolute left-1/2 bottom-2 -translate-x-1/2 whitespace-nowrap text-[0.55rem] text-[#04120d] lg:text-[0.62rem]" style={{ fontWeight: 900 }}>+{formatNumber(item.inflow)}</span>
+                      <span className="absolute left-1/2 bottom-2 -translate-x-1/2 whitespace-nowrap text-[0.55rem] text-[#04120d] lg:text-[0.62rem]" style={{ fontWeight: 900 }}><bdi dir="ltr">+{formatNumber(item.inflow)}</bdi></span>
                     </motion.div>
                   )}
                 </div>
@@ -143,7 +143,7 @@ function CategoryFlowChart({ categories, summary, formatNumber }) {
                       className="relative w-7 rounded-b-lg border-x border-b border-[#FF5B7F]/30 bg-gradient-to-b from-[#FF5B7F] to-[#FF5B7F]/45 shadow-[0_8px_25px_rgba(255,91,127,.13)] md:w-9 lg:w-10 lg:rounded-b-xl"
                       title={`${item.label}: خروج ${formatNumber(item.outflow)} میلیارد تومان`}
                     >
-                      <span className="absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap text-[0.55rem] text-[#21040b] lg:text-[0.62rem]" style={{ fontWeight: 900 }}>−{formatNumber(item.outflow)}</span>
+                      <span className="absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap text-[0.55rem] text-[#21040b] lg:text-[0.62rem]" style={{ fontWeight: 900 }}><bdi dir="ltr">−{formatNumber(item.outflow)}</bdi></span>
                     </motion.div>
                   )}
                 </div>
@@ -156,7 +156,7 @@ function CategoryFlowChart({ categories, summary, formatNumber }) {
                     <div className="line-clamp-2 text-[0.56rem] leading-4 text-text-primary md:text-[0.6rem] lg:text-[0.66rem]" style={{ fontWeight: 850 }}>{item.label}</div>
                     <div className="mt-1 flex items-baseline justify-center gap-1 tabular-nums" style={{ color: tone }}>
                       <span className="text-[0.46rem] opacity-60">خالص</span>
-                      <strong className="text-[0.64rem] lg:text-[0.76rem]" style={{ fontWeight: 950 }}>{item.net > 0 ? '+' : item.net < 0 ? '−' : ''}{formatNumber(Math.abs(item.net))}</strong>
+                      <strong className="text-[0.64rem] lg:text-[0.76rem]" style={{ fontWeight: 950 }}><bdi dir="ltr">{item.net > 0 ? '+' : item.net < 0 ? '−' : ''}{formatNumber(Math.abs(item.net))}</bdi></strong>
                     </div>
                   </div>
                 </div>
@@ -173,11 +173,11 @@ function CategoryFlowChart({ categories, summary, formatNumber }) {
             <div key={item.type} className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <span className="text-xs text-white" style={{ fontWeight: 850 }}>{item.label}</span>
-                <span className="text-[0.65rem] tabular-nums" style={{ color: tone, fontWeight: 900 }}>خالص {item.net > 0 ? '+' : item.net < 0 ? '−' : ''}{formatNumber(Math.abs(item.net))}</span>
+                <span className="text-[0.65rem] tabular-nums" style={{ color: tone, fontWeight: 900 }}>خالص <bdi dir="ltr">{item.net > 0 ? '+' : item.net < 0 ? '−' : ''}{formatNumber(Math.abs(item.net))}</bdi></span>
               </div>
               <div className="space-y-1.5">
-                <div className="flex items-center gap-2"><span className="w-9 text-[0.58rem] text-neon-green">ورود</span><div className="h-5 flex-1 overflow-hidden rounded-md bg-white/[0.04]"><motion.div initial={{ width: 0 }} animate={{ width: `${item.inflow > 0 ? Math.max(6, item.inflow / maxValue * 100) : 0}%` }} transition={{ duration: .65, delay: index * .04 }} className="flex h-full min-w-0 items-center justify-end rounded-md bg-gradient-to-r from-neon-green/35 to-neon-green px-1.5 text-[0.55rem] text-[#04120d]" style={{ fontWeight: 900 }}>{item.inflow > 0 ? `+${formatNumber(item.inflow)}` : ''}</motion.div></div></div>
-                <div className="flex items-center gap-2"><span className="w-9 text-[0.58rem] text-[#FF5B7F]">خروج</span><div className="h-5 flex-1 overflow-hidden rounded-md bg-white/[0.04]"><motion.div initial={{ width: 0 }} animate={{ width: `${item.outflow > 0 ? Math.max(6, item.outflow / maxValue * 100) : 0}%` }} transition={{ duration: .65, delay: index * .04 + .05 }} className="flex h-full min-w-0 items-center justify-end rounded-md bg-gradient-to-r from-[#FF5B7F]/35 to-[#FF5B7F] px-1.5 text-[0.55rem] text-[#21040b]" style={{ fontWeight: 900 }}>{item.outflow > 0 ? `−${formatNumber(item.outflow)}` : ''}</motion.div></div></div>
+                <div className="flex items-center gap-2"><span className="w-9 text-[0.58rem] text-neon-green">ورود</span><div className="h-5 flex-1 overflow-hidden rounded-md bg-white/[0.04]"><motion.div initial={{ width: 0 }} animate={{ width: `${item.inflow > 0 ? Math.max(6, item.inflow / maxValue * 100) : 0}%` }} transition={{ duration: .65, delay: index * .04 }} className="flex h-full min-w-0 items-center justify-end rounded-md bg-gradient-to-r from-neon-green/35 to-neon-green px-1.5 text-[0.55rem] text-[#04120d]" style={{ fontWeight: 900 }}>{item.inflow > 0 && <bdi dir="ltr">+{formatNumber(item.inflow)}</bdi>}</motion.div></div></div>
+                <div className="flex items-center gap-2"><span className="w-9 text-[0.58rem] text-[#FF5B7F]">خروج</span><div className="h-5 flex-1 overflow-hidden rounded-md bg-white/[0.04]"><motion.div initial={{ width: 0 }} animate={{ width: `${item.outflow > 0 ? Math.max(6, item.outflow / maxValue * 100) : 0}%` }} transition={{ duration: .65, delay: index * .04 + .05 }} className="flex h-full min-w-0 items-center justify-end rounded-md bg-gradient-to-r from-[#FF5B7F]/35 to-[#FF5B7F] px-1.5 text-[0.55rem] text-[#21040b]" style={{ fontWeight: 900 }}>{item.outflow > 0 && <bdi dir="ltr">−{formatNumber(item.outflow)}</bdi>}</motion.div></div></div>
               </div>
             </div>
           )
@@ -368,13 +368,13 @@ export default function LiveFlow({ chartOnly = false }) {
   const pctCell = (v) => {
     if (!Number.isFinite(v)) return emptyCell()
     const color = v > 0 ? '#00FF9D' : v < 0 ? '#FF3B6B' : '#8A94A6'
-    return <span className="tabular-nums font-dana text-sm" style={{ fontWeight: 800, color }}>{(v > 0 ? '+' : '') + fa(v, 2)}٪</span>
+    return <span className="tabular-nums font-dana text-sm" style={{ fontWeight: 800, color }}><bdi dir="ltr">{(v > 0 ? '+' : '') + fa(v, 2)}٪</bdi></span>
   }
 
   const flowCell = (v) => {
     if (!Number.isFinite(v)) return emptyCell()
     const color = v > 0 ? '#00FF9D' : v < 0 ? '#FF3B6B' : '#8A94A6'
-    return <span className="tabular-nums font-dana text-sm" style={{ fontWeight: 800, color }}>{(v > 0 ? '+' : '') + fa(v)} میلیارد تومان</span>
+    return <span className="tabular-nums font-dana text-sm" style={{ fontWeight: 800, color }}><bdi dir="ltr">{(v > 0 ? '+' : '') + fa(v)}</bdi> میلیارد تومان</span>
   }
 
   const participantCell = (fund) => {
@@ -551,18 +551,18 @@ export default function LiveFlow({ chartOnly = false }) {
             <div className="relative grid gap-2 p-3 sm:grid-cols-[1fr_1.25fr_1fr] sm:gap-0 sm:p-0">
               <div className="flex items-center justify-between rounded-xl border border-neon-green/10 bg-neon-green/[0.035] px-5 py-4 sm:rounded-none sm:border-0 sm:bg-transparent">
                 <span className="flex items-center gap-2 text-xs text-text-muted"><ArrowUpRight size={16} className="text-neon-green" />مجموع ورود</span>
-                <strong className="tabular-nums text-lg text-neon-green">+{fa(flowSummary.inflow)} <small className="text-[0.58rem] text-text-muted">میلیارد</small></strong>
+                <strong className="tabular-nums text-lg text-neon-green"><bdi dir="ltr">+{fa(flowSummary.inflow)}</bdi> <small className="text-[0.58rem] text-text-muted">میلیارد</small></strong>
               </div>
               <div className="flex items-center justify-between rounded-xl border border-neon-cyan/20 bg-neon-cyan/[0.07] px-5 py-4 sm:flex-col sm:justify-center sm:rounded-none sm:border-y-0 sm:border-x sm:py-5">
                 <span className="text-xs text-text-muted">برآیند خالص</span>
                 <strong className="tabular-nums text-2xl sm:mt-1 sm:text-3xl" style={{ color: flowSummary.net > 0 ? '#00FF9D' : flowSummary.net < 0 ? '#FF5B7F' : '#94A3B8', fontWeight: 950 }}>
-                  {flowSummary.net > 0 ? '+' : flowSummary.net < 0 ? '−' : ''}{fa(Math.abs(flowSummary.net))}
+                  <bdi dir="ltr">{flowSummary.net > 0 ? '+' : flowSummary.net < 0 ? '−' : ''}{fa(Math.abs(flowSummary.net))}</bdi>
                   <small className="mr-1 text-[0.62rem] text-text-muted">میلیارد تومان</small>
                 </strong>
               </div>
               <div className="flex items-center justify-between rounded-xl border border-[#FF5B7F]/10 bg-[#FF5B7F]/[0.035] px-5 py-4 sm:rounded-none sm:border-0 sm:bg-transparent">
                 <span className="flex items-center gap-2 text-xs text-text-muted"><ArrowDownRight size={16} className="text-[#FF5B7F]" />مجموع خروج</span>
-                <strong className="tabular-nums text-lg text-[#FF5B7F]">−{fa(flowSummary.outflow)} <small className="text-[0.58rem] text-text-muted">میلیارد</small></strong>
+                <strong className="tabular-nums text-lg text-[#FF5B7F]"><bdi dir="ltr">−{fa(flowSummary.outflow)}</bdi> <small className="text-[0.58rem] text-text-muted">میلیارد</small></strong>
               </div>
             </div>
           </motion.div>
