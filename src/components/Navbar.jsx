@@ -1,3 +1,4 @@
+import { normalizeSearch, useSearchSuggestions } from '../hooks/useSearchSuggestions'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useLocation } from 'react-router-dom'
 import {
@@ -126,19 +127,19 @@ function SearchBox({ funds, compact = false, autoFocus = false, onNavigate, onAc
   const managers = useMemo(() => computeManagers(funds, todayISO()), [funds])
 
   const results = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase('fa')
+    const q = normalizeSearch(query)
     if (!q) return pages.slice(0, compact ? 6 : 5).map((item) => ({ ...item, kind: 'page' }))
 
     const fundMatches = funds
-      .filter((fund) => `${fund.name} ${fund.symbol || ''} ${fund.manager} ${fund.typeLabel}`.toLocaleLowerCase('fa').includes(q))
+      .filter((fund) => normalizeSearch(`${fund.name} ${fund.symbol || ''} ${fund.manager || ''} ${fund.typeLabel || ''}`).includes(q))
       .slice(0, 5)
       .map((fund) => ({ ...fund, kind: 'fund' }))
     const managerMatches = managers
-      .filter((manager) => `${manager.name} ${manager.core}`.toLocaleLowerCase('fa').includes(q))
+      .filter((manager) => normalizeSearch(`${manager.name} ${manager.core}`).includes(q))
       .slice(0, 3)
       .map((manager) => ({ ...manager, kind: 'manager' }))
     const pageMatches = pages
-      .filter((page) => `${page.label} ${page.group || ''} ${page.keywords || ''}`.toLocaleLowerCase('fa').includes(q))
+      .filter((page) => normalizeSearch(`${page.label} ${page.group || ''} ${page.keywords || ''}`).includes(q))
       .slice(0, 3)
       .map((page) => ({ ...page, kind: 'page' }))
     return [...fundMatches, ...managerMatches, ...pageMatches].slice(0, 9)
@@ -149,6 +150,9 @@ function SearchBox({ funds, compact = false, autoFocus = false, onNavigate, onAc
     document.addEventListener('mousedown', close)
     return () => document.removeEventListener('mousedown', close)
   }, [])
+
+  const popupOpen = focused
+  const search = useSearchSuggestions(popupOpen, results.length, setFocused)
 
   const go = (result) => {
     if (!result) return
@@ -171,15 +175,16 @@ function SearchBox({ funds, compact = false, autoFocus = false, onNavigate, onAc
 
   return (
     <div ref={ref} className="relative w-full">
-      <form onSubmit={(event) => { event.preventDefault(); go(results[0]) }} role="search">
+      <form onSubmit={(event) => { event.preventDefault(); if (popupOpen) go(results[Math.max(0, search.active)]) }} role="search">
         <label className="relative block">
           <Search aria-hidden="true" size={17} className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 text-text-muted" />
           <input
             aria-label="جستجوی صندوق، نماد یا مدیر"
             autoFocus={autoFocus}
-            value={query}
+            {...search.input}
+          value={query}
               onFocus={() => { setFocused(true); onActivate?.() }}
-            onChange={(event) => { setQuery(event.target.value); setFocused(true) }}
+            onChange={(event) => { setQuery(event.target.value); search.reset(); setFocused(true) }}
             placeholder="نام، نماد یا مدیر صندوق..."
             className={`w-full rounded-xl border border-neon-cyan/15 bg-surface/80 py-3 pr-10 pl-3 text-sm font-dana text-text-primary outline-none transition-colors placeholder:text-text-muted/60 focus:border-neon-cyan/50 ${compact ? 'h-12' : 'h-10'}`}
             style={{ fontWeight: 600 }}
@@ -187,12 +192,14 @@ function SearchBox({ funds, compact = false, autoFocus = false, onNavigate, onAc
         </label>
       </form>
 
-      {focused && (
-        <div className="absolute right-0 left-0 top-full z-50 mt-2 max-h-[65vh] overflow-y-auto rounded-xl border border-neon-cyan/15 bg-surface shadow-xl">
+      {popupOpen && (
+        <div {...search.popup} className="absolute right-0 left-0 top-full z-50 mt-2 max-h-[65vh] overflow-y-auto rounded-xl border border-neon-cyan/15 bg-surface shadow-xl">
           {results.length ? results.map((result, index) => {
             const ResultIcon = result.kind === 'fund' ? Landmark : result.kind === 'manager' ? Building2 : FolderSearch
             return (
               <button
+                {...search.option(index)}
+                onMouseDown={(event) => event.preventDefault()}
                 key={`${result.kind}-${result.regNo || result.id || result.to || index}`}
                 type="button"
                 onClick={() => go(result)}

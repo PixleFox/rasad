@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
+import { ASAMID_REG_NO, ASAMID_LIQUIDATED_ON } from '../lib/fixedIncomeAuditFacts'
 import DatePickerNS from 'react-multi-date-picker'
 import persianNS from 'react-date-object/calendars/persian'
 import persianFaNS from 'react-date-object/locales/persian_fa'
@@ -33,8 +34,8 @@ export default function TopFunds() {
   const [endISO, setEndISO] = useState(() => todayISO())
 
   const [funds, setFunds] = useState([])
-  const [startDate, setStartDate] = useState(null)
-  const [endDate, setEndDate] = useState(null)
+  const [basis, setBasis] = useState('market')
+  const [retry, setRetry] = useState(0)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -48,8 +49,6 @@ export default function TopFunds() {
       .then((res) => {
         if (cancelled) return
         setFunds(res.funds)
-        setStartDate(res.startDate)
-        setEndDate(res.endDate)
       })
       .catch((e) => {
         if (cancelled) return
@@ -60,9 +59,9 @@ export default function TopFunds() {
     return () => {
       cancelled = true
     }
-  }, [startISO, endISO])
+  }, [startISO, endISO, retry])
 
-  const rows = topByRange(funds, activeType, 10).slice(0, 5)
+  const rows = topByRange(funds.filter((fund) => fund.rangeSource === basis && !(String(fund.regNo) === ASAMID_REG_NO && endISO >= ASAMID_LIQUIDATED_ON)), activeType, 5)
 
   const pickerInputClass =
     'bg-surface/70 border border-neon-cyan/20 rounded-lg px-3 py-2 text-sm text-text-primary font-dana cursor-pointer hover:border-neon-cyan/40 focus:border-neon-cyan/60 focus:outline-none transition-colors duration-200 w-32 text-center'
@@ -97,7 +96,7 @@ export default function TopFunds() {
             <div className="inline-flex items-center gap-2 mb-3 px-4 py-1.5 rounded-full border border-neon-gold/30 bg-neon-gold/5">
               <span className="w-1.5 h-1.5 rounded-full bg-neon-gold animate-pulse" />
               <span className="text-neon-gold text-sm font-dana" style={{ fontWeight: 600 }}>
-                آخرین داده رسمی فیپیران
+                داده‌های فیپیران و TSETMC
               </span>
             </div>
             <h2 className="text-3xl sm:text-4xl font-dana text-white" style={{ fontWeight: 900 }}>
@@ -110,16 +109,11 @@ export default function TopFunds() {
               {loading ? (
                 <span className="inline-flex items-center gap-2 text-neon-cyan">
                   <span className="w-3 h-3 rounded-full border-2 border-neon-cyan/30 border-t-neon-cyan animate-spin" />
-                  در حال محاسبه‌ی بازدهی از داده‌ی زنده فیپیران…
+                  در حال محاسبهٔ بازدهی…
                 </span>
               ) : (
                 <>
-                  ۵ صندوق برتر هر دسته بر اساس بازدهی در بازه‌ی انتخابی
-                  {startDate && endDate && (
-                    <span className="text-text-muted/70">
-                      {' '}— از {toJalali(startDate)} تا {toJalali(endDate)}
-                    </span>
-                  )}
+                  بازهٔ درخواستی: از {toJalali(startISO)} تا {toJalali(endISO)}. تاریخ مؤثر هر صندوق در همان ردیف آمده است.
                 </>
               )}
             </p>
@@ -128,7 +122,7 @@ export default function TopFunds() {
           {/* Shamsi range pickers */}
           <div className="ml-auto flex w-fit items-end gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3">
             <div className="flex flex-col gap-1">
-              <label className="text-text-muted text-xs font-dana" style={{ fontWeight: 600 }}>
+              <label htmlFor="home-ranking-start" className="text-text-muted text-xs font-dana" style={{ fontWeight: 600 }}>
                 از تاریخ
               </label>
               <DatePicker
@@ -140,11 +134,11 @@ export default function TopFunds() {
                 inputClass={pickerInputClass}
                 calendarPosition="bottom-right"
                 className="rmdp-rasad"
-                editable={false}
+                render={(value, open) => <input id="home-ranking-start" className={pickerInputClass} value={value} readOnly onClick={open} onKeyDown={(event) => { if (['Enter', ' ', 'ArrowDown'].includes(event.key)) { event.preventDefault(); open() } }} />}
               />
             </div>
             <div className="flex flex-col gap-1">
-              <label className="text-text-muted text-xs font-dana" style={{ fontWeight: 600 }}>
+              <label htmlFor="home-ranking-end" className="text-text-muted text-xs font-dana" style={{ fontWeight: 600 }}>
                 تا تاریخ
               </label>
               <DatePicker
@@ -157,7 +151,7 @@ export default function TopFunds() {
                 inputClass={pickerInputClass}
                 calendarPosition="bottom-right"
                 className="rmdp-rasad"
-                editable={false}
+                render={(value, open) => <input id="home-ranking-end" className={pickerInputClass} value={value} readOnly onClick={open} onKeyDown={(event) => { if (['Enter', ' ', 'ArrowDown'].includes(event.key)) { event.preventDefault(); open() } }} />}
               />
             </div>
           </div>
@@ -173,6 +167,8 @@ export default function TopFunds() {
           {CATEGORIES.map((cat) => (
             <button
               key={cat.id}
+              type="button"
+              aria-pressed={activeType === cat.id}
               onClick={() => setActiveType(cat.id)}
               className={`shrink-0 px-4 py-2 rounded-xl text-sm font-dana cursor-pointer transition-all duration-200 ${
                 activeType === cat.id
@@ -186,26 +182,38 @@ export default function TopFunds() {
           ))}
         </motion.div>
 
+        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="مبنای رتبه‌بندی بازدهی">
+          {[['market', 'قیمت تعدیل‌شدهٔ بازار'], ['nav', 'خالص ارزش دارایی (NAV)']].map(([key, label]) => (
+            <button type="button" key={key} aria-pressed={basis === key} onClick={() => setBasis(key)}
+              className={`rounded-lg border px-3 py-2 text-xs ${basis === key ? 'border-neon-cyan/50 text-neon-cyan' : 'border-white/10 text-text-muted'}`}>
+              {label}
+            </button>
+          ))}
+        </div>
         {/* Table */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           whileInView={{ opacity: 1, y: 0 }}
           viewport={{ once: true }}
+          role="table"
+          aria-label="برترین صندوق‌ها بر اساس بازدهی"
+          aria-busy={loading}
           className="rounded-2xl border border-neon-cyan/10 overflow-hidden bg-surface/40 backdrop-blur-sm"
         >
           {/* Table header */}
           <div
+            role="row"
             className="grid grid-cols-12 px-4 sm:px-6 py-3 text-xs font-dana text-text-muted border-b border-neon-cyan/10"
             style={{
               fontWeight: 600,
               background: 'linear-gradient(135deg, rgba(0,212,255,0.05), rgba(124,58,237,0.05))',
             }}
           >
-            <span className="col-span-1 text-center">#</span>
-            <span className="col-span-5 sm:col-span-4">نام صندوق</span>
-            <span className="col-span-2 text-center hidden sm:block">نماد</span>
-            <span className="col-span-3 text-center hidden md:block">دارایی تحت مدیریت (میلیارد تومان)</span>
-            <span className="col-span-6 sm:col-span-3 md:col-span-2 text-center">بازدهی در بازه</span>
+            <span role="columnheader" className="col-span-1 text-center">رتبه</span>
+            <span role="columnheader" className="col-span-5 sm:col-span-4">نام صندوق</span>
+            <span role="columnheader" className="col-span-2 text-center hidden sm:block">نماد</span>
+            <span role="columnheader" className="col-span-3 text-center hidden md:block">دارایی تحت مدیریت (میلیارد تومان)</span>
+            <span role="columnheader" className="col-span-6 sm:col-span-5 md:col-span-2 text-center">بازدهی، مبنا و تاریخ مؤثر</span>
           </div>
 
           {/* Body states */}
@@ -217,7 +225,7 @@ export default function TopFunds() {
                 {error}
               </p>
               <button
-                onClick={() => setStartISO((d) => d)}
+                onClick={() => setRetry((value) => value + 1)}
                 className="text-neon-cyan text-sm font-dana cursor-pointer hover:text-white transition-colors"
                 style={{ fontWeight: 600 }}
               >
@@ -234,6 +242,7 @@ export default function TopFunds() {
             rows.map((fund, i) => (
               <motion.div
                 key={fundIdentityKey(fund)}
+                role="row"
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: i * 0.04 }}
@@ -246,7 +255,7 @@ export default function TopFunds() {
                 }
               >
                 {/* Rank */}
-                <div className="col-span-1 flex justify-center">
+                <div role="cell" className="col-span-1 flex justify-center">
                   {i < 3 ? (
                     <div className="flex flex-col items-center gap-0.5">
                       <span className="text-lg leading-none">{['🏆','🥈','🥉'][i]}</span>
@@ -266,7 +275,7 @@ export default function TopFunds() {
                 </div>
 
                 {/* Name + manager */}
-                <div className="col-span-5 sm:col-span-4 flex flex-col gap-0.5 min-w-0">
+                <div role="cell" className="col-span-5 sm:col-span-4 flex flex-col gap-0.5 min-w-0">
                   <Link
                     to={fundPagePath(fund)}
                     state={{ fund }}
@@ -282,7 +291,7 @@ export default function TopFunds() {
                 </div>
 
                 {/* Symbol */}
-                <div className="col-span-2 hidden sm:flex items-center justify-center">
+                <div role="cell" className="col-span-2 hidden sm:flex items-center justify-center">
                   {fund.symbol ? (
                     <span
                       className="px-2 py-0.5 rounded text-xs font-dana text-neon-cyan"
@@ -296,14 +305,15 @@ export default function TopFunds() {
                 </div>
 
                 {/* Size */}
-                <div className="col-span-3 hidden md:flex items-center justify-center">
+                <div role="cell" className="col-span-3 hidden md:flex items-center justify-center">
                   <span className="text-text-primary text-sm font-dana tabular-nums" style={{ fontWeight: 600 }}>
                     {fmtSize(fund.sizeRial)}
                   </span>
                 </div>
 
                 {/* Range return */}
-                <div className="col-span-6 sm:col-span-3 md:col-span-2 flex items-center justify-center gap-1">
+                <div role="cell" className="col-span-6 sm:col-span-5 md:col-span-2 flex flex-col items-center text-center gap-1">
+                  <div className="flex items-center justify-center gap-1">
                   {fund.rangeReturn >= 0 ? (
                     <svg className="w-3.5 h-3.5 text-neon-green" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2.5} d="M4.5 15.75l7.5-7.5 7.5 7.5" />
@@ -321,8 +331,11 @@ export default function TopFunds() {
                       textShadow: fund.rangeReturn >= 0 ? '0 0 10px rgba(0,255,157,0.4)' : '0 0 10px rgba(255,59,107,0.4)',
                     }}
                   >
-                    {fmtPercent(fund.rangeReturn)}
+                    <bdi dir="ltr">{fmtPercent(fund.rangeReturn)}</bdi>
                   </span>
+                  </div>
+                  <span className="text-xs text-text-primary">{basis === 'market' ? 'قیمت تعدیل‌شدهٔ بازار' : 'NAV (فیپیران)'}</span>
+                  <span className="text-xs text-text-muted">{fund.rangeReturnStartDate && fund.rangeReturnEndDate ? `${toJalali(fund.rangeReturnStartDate)} تا ${toJalali(fund.rangeReturnEndDate)}` : 'تاریخ مؤثر نامشخص'}</span>
                 </div>
               </motion.div>
             ))
@@ -330,8 +343,8 @@ export default function TopFunds() {
         </motion.div>
 
         {/* Note */}
-        <p className="text-center text-text-muted text-xs font-dana mt-4" style={{ fontWeight: 600 }}>
-          منابع: فیپیران و محاسبه رصد · بازدهی بر اساس تغییر NAV ابطال در بازه‌ی انتخابی محاسبه شده است.
+        <p id="home-ranking-method" className="scroll-mt-24 text-center text-text-muted text-xs font-dana mt-4" style={{ fontWeight: 600 }}>
+          روش رتبه‌بندی: در هر دسته و مبنا، بازده از نسبت مقدار پایان به شروع، پس از اعمال تعدیل‌های ثبت‌شده، محاسبه و نزولی مرتب می‌شود. منبع قیمت تعدیل‌شده TSETMC و منبع NAV فیپیران است. تاریخ مؤثر ممکن است به‌دلیل تعطیلی بازار یا نبود داده با تاریخ درخواستی فرق داشته باشد.
         </p>
         <div className="mt-6 flex justify-center">
           <Link

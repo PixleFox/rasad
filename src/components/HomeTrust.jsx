@@ -40,7 +40,7 @@ export default function HomeTrust() {
             <h3 className="text-base text-white" style={{ fontWeight: 900 }}>رتبه‌بندی، نه توصیه خرید</h3>
             <p className="mt-3 text-xs leading-7 text-text-muted">بازه زمانی، ریسک، اندازه، نقدشوندگی و نوع صندوق باید کنار بازده خوانده شوند. جایگاه اول یک جدول به‌تنهایی بهترین انتخاب برای همه نیست.</p>
             <div className="mt-4 flex flex-wrap gap-3 text-xs">
-              <Link to="/ranking/" className="text-emerald-300 hover:text-white" style={{ fontWeight: 850 }}>روش رتبه‌بندی</Link>
+              <a href="#home-ranking-method" className="text-emerald-300 hover:text-white" style={{ fontWeight: 850 }}>روش رتبه‌بندی</a>
               <Link to="/about" className="text-emerald-300 hover:text-white" style={{ fontWeight: 850 }}>درباره رصد</Link>
             </div>
           </article>

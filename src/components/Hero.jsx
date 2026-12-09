@@ -1,3 +1,4 @@
+import { normalizeSearch, useSearchSuggestions } from '../hooks/useSearchSuggestions'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { motion, useScroll, useTransform } from 'framer-motion'
 import { ArrowLeft, BarChart3, Search } from 'lucide-react'
@@ -42,12 +43,15 @@ function HeroSearch() {
   }, [suggestions.length])
 
   const results = useMemo(() => {
-    const q = query.trim().toLocaleLowerCase('fa')
+    const q = normalizeSearch(query)
     if (q.length < 2) return []
     return funds
-      .filter((fund) => `${fund.name} ${fund.symbol || ''} ${fund.manager || ''}`.toLocaleLowerCase('fa').includes(q))
+      .filter((fund) => normalizeSearch(`${fund.name} ${fund.symbol || ''} ${fund.manager || ''}`).includes(q))
       .slice(0, 5)
   }, [funds, query])
+
+  const popupOpen = focused && normalizeSearch(query).length >= 2
+  const search = useSearchSuggestions(popupOpen, results.length, setFocused)
 
   const openFund = (fund) => {
     setFocused(false)
@@ -61,14 +65,15 @@ function HeroSearch() {
         role="search"
         onSubmit={(event) => {
           event.preventDefault()
-          if (results[0]) openFund(results[0])
+          if (popupOpen && results.length) openFund(results[Math.max(0, search.active)])
         }}
         className="relative"
       >
         <Search aria-hidden="true" className="absolute right-4 top-1/2 -translate-y-1/2 text-emerald-300" size={20} />
         <input
+          {...search.input}
           value={query}
-          onChange={(event) => { setQuery(event.target.value); setFocused(true) }}
+          onChange={(event) => { setQuery(event.target.value); search.reset(); setFocused(true) }}
           onFocus={() => setFocused(true)}
           onBlur={() => window.setTimeout(() => setFocused(false), 150)}
           placeholder={`مثلاً ${suggestions[suggestionIndex] || 'عیار'} را جستجو کنید`}
@@ -86,10 +91,11 @@ function HeroSearch() {
         </button>
       </form>
 
-      {focused && query.trim().length >= 2 && (
-        <div className="absolute right-0 left-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-white/15 bg-[#080b10]/98 shadow-2xl backdrop-blur-xl">
-          {results.length ? results.map((fund) => (
+      {popupOpen && (
+        <div {...search.popup} className="absolute right-0 left-0 top-full z-30 mt-2 overflow-hidden rounded-2xl border border-white/15 bg-[#080b10]/98 shadow-2xl backdrop-blur-xl">
+          {results.length ? results.map((fund, index) => (
             <button
+              {...search.option(index)}
               key={`${fund.regNo || fund.name}-${fund.symbol || ''}`}
               type="button"
               onMouseDown={(event) => event.preventDefault()}

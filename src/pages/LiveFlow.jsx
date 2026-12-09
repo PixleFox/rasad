@@ -2,7 +2,7 @@ import { useState, useEffect, useCallback, useRef, useMemo } from 'react'
 import { Link } from 'react-router-dom'
 import { motion, AnimatePresence } from 'framer-motion'
 import { Activity, ArrowDownRight, ArrowUpRight } from 'lucide-react'
-import { fetchFundCompare, todayISO, FUND_TYPES, fundPagePath } from '../lib/fipiran'
+import { fetchFundCompare, todayISO, toJalali, FUND_TYPES, fundPagePath } from '../lib/fipiran'
 import { fetchTsetmcLiveBatch } from '../lib/tsetmcBatch'
 import { detailedFundGroup } from '../lib/fundGroups'
 import { isFundMarketOpen } from '../lib/marketHours'
@@ -55,7 +55,7 @@ function mergeFundLive(fund, batch) {
   return {
     netFlow: sum('netFlow'),
     tradeValue: sum('tradeValue'),
-    sessionDate: primary.sessionDate,
+    flowSessionDates: entries.filter(({ live }) => Number.isFinite(live.netFlow)).map(({ live }) => live.sessionDate),
     changeLast: primary.changeLast,
     changeClose: primary.changeClose,
     individualBuyers: sum('individualBuyers'),
@@ -72,10 +72,11 @@ const TYPE_LABELS = {
   11: 'بازارگردانی', 12: 'جسورانه', 21: 'بخشی', 22: 'اهرمی', 23: 'شاخصی',
 }
 
-function CategoryFlowChart({ categories, summary, formatNumber }) {
+function CategoryFlowChart({ categories, summary, formatNumber, dataNote }) {
   if (!categories.length) return null
   const maxValue = Math.max(...categories.flatMap((item) => [item.inflow, item.outflow]), 1)
   const barHeight = (value) => value > 0 ? `${(value / maxValue) * 125}px` : '0px'
+  const describeNet = (item) => `${item.label}؛ ${item.net < 0 ? 'خروج خالص' : item.net > 0 ? 'ورود خالص' : 'خالص صفر'} ${formatNumber(Math.abs(item.net))} میلیارد تومان`
   const netTone = summary.net > 0 ? '#00FF9D' : summary.net < 0 ? '#FF5B7F' : '#94A3B8'
 
   return (
@@ -92,6 +93,7 @@ function CategoryFlowChart({ categories, summary, formatNumber }) {
             <div>
               <h2 className="text-lg text-white sm:text-xl" style={{ fontWeight: 900 }}>نقشه جریان پول دسته‌ها</h2>
               <p className="mt-1 text-[0.68rem] text-text-muted sm:text-xs">تجمیع خالص خرید حقیقی ETFهای هر دسته · میلیارد تومان</p>
+              {dataNote && <p className="mt-1 text-xs text-text-muted">{dataNote}</p>}
             </div>
           </div>
         </div>
@@ -150,13 +152,13 @@ function CategoryFlowChart({ categories, summary, formatNumber }) {
                 <div className="pt-2">
                   <div
                     className="relative flex h-[64px] min-w-0 flex-col items-center justify-center border-l border-white/[0.055] bg-white/[0.018] px-1.5"
-                    title={`${item.label}؛ برآیند تجمیعی ${formatNumber(Math.abs(item.net))} میلیارد تومان`}
+                    title={describeNet(item)}
                   >
                     <span className="absolute inset-x-2 top-0 h-[2px] rounded-full" style={{ background: tone, boxShadow: `0 0 10px ${tone}55` }} />
                     <div className="line-clamp-2 text-[0.56rem] leading-4 text-text-primary md:text-[0.6rem] lg:text-[0.66rem]" style={{ fontWeight: 850 }}>{item.label}</div>
                     <div className="mt-1 flex items-baseline justify-center gap-1 tabular-nums" style={{ color: tone }}>
                       <span className="text-[0.46rem] opacity-60">خالص</span>
-                      <strong className="text-xs" style={{ fontWeight: 950 }}><bdi dir="ltr">{item.net > 0 ? '+' : item.net < 0 ? '−' : ''}{formatNumber(Math.abs(item.net))}</bdi></strong>
+                      <strong className="text-xs" style={{ fontWeight: 950 }}><span className="sr-only">{describeNet(item)}</span><bdi aria-hidden="true" dir="ltr">{item.net > 0 ? '+' : item.net < 0 ? '−' : ''}{formatNumber(Math.abs(item.net))}</bdi></strong>
                     </div>
                   </div>
                 </div>
@@ -173,7 +175,7 @@ function CategoryFlowChart({ categories, summary, formatNumber }) {
             <div key={item.type} className="rounded-xl border border-white/[0.06] bg-white/[0.025] p-3">
               <div className="mb-2 flex items-center justify-between gap-3">
                 <span className="text-xs text-white" style={{ fontWeight: 850 }}>{item.label}</span>
-                <span className="text-[0.65rem] tabular-nums" style={{ color: tone, fontWeight: 900 }}>خالص <bdi dir="ltr">{item.net > 0 ? '+' : item.net < 0 ? '−' : ''}{formatNumber(Math.abs(item.net))}</bdi></span>
+                <span className="text-[0.65rem] tabular-nums" style={{ color: tone, fontWeight: 900 }}><span className="sr-only">{describeNet(item)}</span><span aria-hidden="true">خالص </span><bdi aria-hidden="true" dir="ltr">{item.net > 0 ? '+' : item.net < 0 ? '−' : ''}{formatNumber(Math.abs(item.net))}</bdi></span>
               </div>
               <div className="space-y-1.5">
                 <div className="flex items-center gap-2"><span className="w-9 text-[0.58rem] text-neon-green">ورود</span><div className="h-5 flex-1 overflow-hidden rounded-md bg-white/[0.04]"><motion.div initial={{ width: 0 }} animate={{ width: `${item.inflow > 0 ? item.inflow / maxValue * 100 : 0}%` }} transition={{ duration: .65, delay: index * .04 }} className="flex h-full min-w-0 items-center justify-end rounded-md bg-gradient-to-r from-neon-green/35 to-neon-green" style={{ fontWeight: 900 }}></motion.div></div><bdi dir="ltr" className="w-16 shrink-0 text-right text-xs font-bold tabular-nums text-neon-green">{item.inflow > 0 ? `+${formatNumber(item.inflow)}` : '—'}</bdi></div>
@@ -407,6 +409,10 @@ export default function LiveFlow({ chartOnly = false }) {
   ]
 
   if (chartOnly) {
+    const dates = rows.flatMap((row) => row.flowSessionDates || [])
+    const sessions = [...new Set(dates.filter(Boolean))].sort().map((d) => toJalali(`${d.slice(0, 4)}-${d.slice(4, 6)}-${d.slice(6, 8)}`))
+    const sessionText = !sessions.length ? 'جلسهٔ مؤثر نامشخص' : sessions.length === 1 ? `جلسهٔ ${sessions[0]}` : `چند جلسه: ${sessions.join('، ')}`
+    const dataNote = `${sessionText}${sessions.length && dates.some((d) => !d) ? ' (بخشی بدون تاریخ جلسه)' : ''}${ts ? ` · دریافت: ${ts.toLocaleTimeString('fa-IR', { timeZone: 'Asia/Tehran', hour: '2-digit', minute: '2-digit' })} تهران` : ''}${refreshFailed ? ' · آخرین دریافت موفق' : ''}`
     return (
       <section dir="rtl" aria-labelledby="home-live-flow-title" className="mx-auto max-w-5xl px-3 py-8 font-dana sm:px-4 sm:py-12">
         <div className="mb-5 flex flex-wrap items-end justify-between gap-3">
@@ -417,7 +423,7 @@ export default function LiveFlow({ chartOnly = false }) {
           <Link to="/live-flow" className="text-xs font-bold text-neon-cyan hover:text-white">دیدن جدول جریان پول ←</Link>
         </div>
         {categoryFlows.length > 0
-          ? <CategoryFlowChart categories={categoryFlows} summary={totalCategoryFlow} formatNumber={(value) => fa(value, Math.abs(value) >= 100 ? 0 : 1)} />
+          ? <CategoryFlowChart categories={categoryFlows} summary={totalCategoryFlow} dataNote={dataNote} formatNumber={(value) => fa(value, Math.abs(value) >= 100 ? 0 : 1)} />
           : <p role="status" className="rounded-2xl border border-white/10 p-6 text-sm text-text-muted">{phase === 'init' ? 'در حال دریافت دادهٔ بازار…' : 'دادهٔ جریان پول فعلاً در دسترس نیست.'}</p>}
       </section>
     )

@@ -1126,6 +1126,8 @@ export async function fetchRangeReturns(startISO, endISO, options = {}) {
       ...f,
       rangeReturn,
       rangeSource: tsetmcMarket ? 'market' : 'nav',
+      rangeReturnStartDate: s?.returnValueDate ?? null,
+      rangeReturnEndDate: f.returnValueDate ?? null,
       marketReturnStartDate: tsetmcMarket ? s.returnValueDate : null,
       marketReturnEndDate: tsetmcMarket ? f.returnValueDate : null,
       rangeDayCount: daysBetween(startSnap.date, endSnap.date),

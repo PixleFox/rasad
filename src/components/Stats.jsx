@@ -1,5 +1,6 @@
 import { motion, useInView } from 'framer-motion'
 import { useRef, useEffect, useState } from 'react'
+import { ASAMID_REG_NO } from '../lib/fixedIncomeAuditFacts'
 import { computeManagers, fetchFundCompare, todayISO, toJalali } from '../lib/fipiran'
 
 function useCounter(target, duration = 2000, inView = false) {
@@ -23,7 +24,7 @@ function useCounter(target, duration = 2000, inView = false) {
 }
 
 const stats = [
-  { value: 347, suffix: '', label: 'صندوق فعال', color: '#00D4FF', icon: (
+  { value: 347, suffix: '', label: 'صندوق در کل فهرست', color: '#00D4FF', icon: (
     <svg className="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1.5}
         d="M2.25 18.75a60.07 60.07 0 0115.797 2.101c.727.198 1.453-.342 1.453-1.096V18.75M3.75 4.5v.75A.75.75 0 013 6h-.75m0 0v-.375c0-.621.504-1.125 1.125-1.125H20.25M2.25 6v9m18-10.5v.75c0 .414.336.75.75.75h.75m-1.5-1.5h.375c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125h-.375m1.5-1.5H21a.75.75 0 01-.75.75v.75m0 0H3.75m0 0h-.375a1.125 1.125 0 01-1.125-1.125V15m1.5 1.5v-.75A.75.75 0 003 15h-.75" />
@@ -100,12 +101,16 @@ export default function Stats() {
   const [liveManagerCount, setLiveManagerCount] = useState(null)
   const [liveLoading, setLiveLoading] = useState(true)
   const [dataDate, setDataDate] = useState(null)
+  const [coverage, setCoverage] = useState(null)
+  const [hasLiquidated, setHasLiquidated] = useState(false)
   const [loadError, setLoadError] = useState(false)
 
   useEffect(() => {
     const run = async () => {
-      const { funds, date } = await fetchFundCompare(todayISO())
+      const { funds, date, coverage: snapshotCoverage } = await fetchFundCompare(todayISO())
       setLiveCount(funds.length)
+      setCoverage(snapshotCoverage)
+      setHasLiquidated(funds.some((fund) => String(fund.regNo) === ASAMID_REG_NO))
       setLiveManagerCount(computeManagers(funds, todayISO()).length)
       const totalRial = funds.reduce((s, f) => s + (f.sizeRial > 0 ? f.sizeRial : 0), 0)
       setLiveAUM(Math.round(totalRial / 1e13))
@@ -142,14 +147,20 @@ export default function Stats() {
             </h2>
           </div>
           <p className="rounded-xl border border-white/[0.07] bg-white/[0.025] px-4 py-2 text-xs text-[#93A1B5]" style={{ fontWeight: 600 }}>
-            منابع: فیپیران، TSETMC و محاسبه رصد{dataDate ? ` · آخرین داده رسمی ${toJalali(dataDate)}` : ''}
+            منابع: فیپیران، TSETMC و محاسبه رصد{dataDate ? ` · تاریخ بستهٔ داده ${toJalali(dataDate)}` : ''}
           </p>
         </motion.div>
 
+        {coverage?.valid && <p className="mb-4 text-xs leading-6 text-text-muted">
+          {coverage.current.toLocaleString('fa-IR')} رکورد هم‌تاریخ با بسته، {coverage.fallback.toLocaleString('fa-IR')} رکورد با دادهٔ جایگزین
+          {coverage.undated > 0 && `، ${coverage.undated.toLocaleString('fa-IR')} رکورد بدون تاریخ`}.
+          {' '}دارایی و تعداد مدیران برای کل فهرست‌اند؛ تعداد صندوق‌های فعال از این بسته قابل تأیید نیست.
+          {hasLiquidated && ' آسامیدِ منحل‌شده نیز در فهرست ثبت شده است.'}
+        </p>}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-5">
           {stats.map((stat) => {
             const liveValue =
-              stat.label === 'صندوق فعال' && liveCount != null ? liveCount
+              stat.label === 'صندوق در کل فهرست' && liveCount != null ? liveCount
               : stat.label === 'دارایی تحت مدیریت' && liveAUM != null ? liveAUM
               : stat.label === 'شرکت مدیریت دارایی' && liveManagerCount != null ? liveManagerCount
               : null
