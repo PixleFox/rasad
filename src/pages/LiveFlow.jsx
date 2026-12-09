@@ -75,7 +75,7 @@ const TYPE_LABELS = {
 function CategoryFlowChart({ categories, summary, formatNumber }) {
   if (!categories.length) return null
   const maxValue = Math.max(...categories.flatMap((item) => [item.inflow, item.outflow]), 1)
-  const barHeight = (value) => value > 0 ? `${(value / maxValue) * 100}%` : '0%'
+  const barHeight = (value) => value > 0 ? `${(value / maxValue) * 125}px` : '0px'
   const netTone = summary.net > 0 ? '#00FF9D' : summary.net < 0 ? '#FF5B7F' : '#94A3B8'
 
   return (
@@ -114,12 +114,12 @@ function CategoryFlowChart({ categories, summary, formatNumber }) {
         </div>
       </div>
 
-      <div className="hidden px-4 pb-4 pt-5 sm:block sm:px-5">
-        <div className="grid h-[345px] w-full gap-1.5 lg:gap-2.5" style={{ gridTemplateColumns: `repeat(${categories.length}, minmax(0, 1fr))` }}>
+      <div className="hidden px-4 pb-4 pt-4 lg:block lg:px-5">
+        <div className="grid h-[375px] w-full gap-1.5 lg:gap-2.5" style={{ gridTemplateColumns: `repeat(${categories.length}, minmax(0, 1fr))` }}>
           {categories.map((item, index) => {
             const tone = item.net > 0 ? '#00FF9D' : item.net < 0 ? '#FF5B7F' : '#94A3B8'
             return (
-              <div key={item.type} className="grid min-w-0 grid-rows-[125px_1px_125px_74px] text-center">
+              <div key={item.type} className="grid min-w-0 grid-rows-[150px_1px_150px_74px] text-center">
                 <div className="relative flex items-end justify-center">
                   {item.inflow > 0 && (
                     <motion.div
@@ -129,9 +129,9 @@ function CategoryFlowChart({ categories, summary, formatNumber }) {
                       className="relative w-7 rounded-t-lg border-x border-t border-neon-green/30 bg-gradient-to-t from-neon-green/45 to-neon-green shadow-[0_-8px_25px_rgba(0,255,157,.13)] md:w-9 lg:w-10 lg:rounded-t-xl"
                       title={`${item.label}: ورود ${formatNumber(item.inflow)} میلیارد تومان`}
                     >
-                      <span className="absolute left-1/2 bottom-2 -translate-x-1/2 whitespace-nowrap text-[0.55rem] text-[#04120d] lg:text-[0.62rem]" style={{ fontWeight: 900 }}><bdi dir="ltr">+{formatNumber(item.inflow)}</bdi></span>
                     </motion.div>
                   )}
+                  {item.inflow > 0 && <span className="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded bg-[#0b111c] px-0.5 text-xs font-bold leading-4 tabular-nums" style={{ bottom: `calc(${barHeight(item.inflow)} + 4px)`, color: '#8dffc5' }}><bdi dir="ltr">+{formatNumber(item.inflow)}</bdi></span>}
                 </div>
                 <div className="relative bg-white/20"><span className="absolute left-1/2 top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-white/70 ring-4 ring-white/[0.05]" /></div>
                 <div className="relative flex items-start justify-center">
@@ -143,9 +143,9 @@ function CategoryFlowChart({ categories, summary, formatNumber }) {
                       className="relative w-7 rounded-b-lg border-x border-b border-[#FF5B7F]/30 bg-gradient-to-b from-[#FF5B7F] to-[#FF5B7F]/45 shadow-[0_8px_25px_rgba(255,91,127,.13)] md:w-9 lg:w-10 lg:rounded-b-xl"
                       title={`${item.label}: خروج ${formatNumber(item.outflow)} میلیارد تومان`}
                     >
-                      <span className="absolute left-1/2 top-2 -translate-x-1/2 whitespace-nowrap text-[0.55rem] text-[#21040b] lg:text-[0.62rem]" style={{ fontWeight: 900 }}><bdi dir="ltr">−{formatNumber(item.outflow)}</bdi></span>
                     </motion.div>
                   )}
+                  {item.outflow > 0 && <span className="pointer-events-none absolute left-1/2 z-10 -translate-x-1/2 whitespace-nowrap rounded bg-[#0b111c] px-0.5 text-xs font-bold leading-4 tabular-nums" style={{ top: `calc(${barHeight(item.outflow)} + 4px)`, color: '#ff9bb2' }}><bdi dir="ltr">−{formatNumber(item.outflow)}</bdi></span>}
                 </div>
                 <div className="pt-2">
                   <div
@@ -156,7 +156,7 @@ function CategoryFlowChart({ categories, summary, formatNumber }) {
                     <div className="line-clamp-2 text-[0.56rem] leading-4 text-text-primary md:text-[0.6rem] lg:text-[0.66rem]" style={{ fontWeight: 850 }}>{item.label}</div>
                     <div className="mt-1 flex items-baseline justify-center gap-1 tabular-nums" style={{ color: tone }}>
                       <span className="text-[0.46rem] opacity-60">خالص</span>
-                      <strong className="text-[0.64rem] lg:text-[0.76rem]" style={{ fontWeight: 950 }}><bdi dir="ltr">{item.net > 0 ? '+' : item.net < 0 ? '−' : ''}{formatNumber(Math.abs(item.net))}</bdi></strong>
+                      <strong className="text-xs" style={{ fontWeight: 950 }}><bdi dir="ltr">{item.net > 0 ? '+' : item.net < 0 ? '−' : ''}{formatNumber(Math.abs(item.net))}</bdi></strong>
                     </div>
                   </div>
                 </div>
@@ -166,7 +166,7 @@ function CategoryFlowChart({ categories, summary, formatNumber }) {
         </div>
       </div>
 
-      <div className="grid gap-2 p-4 sm:hidden">
+      <div className="grid gap-2 p-4 sm:grid-cols-2 lg:hidden">
         {categories.map((item, index) => {
           const tone = item.net > 0 ? '#00FF9D' : item.net < 0 ? '#FF5B7F' : '#94A3B8'
           return (
@@ -176,8 +176,8 @@ function CategoryFlowChart({ categories, summary, formatNumber }) {
                 <span className="text-[0.65rem] tabular-nums" style={{ color: tone, fontWeight: 900 }}>خالص <bdi dir="ltr">{item.net > 0 ? '+' : item.net < 0 ? '−' : ''}{formatNumber(Math.abs(item.net))}</bdi></span>
               </div>
               <div className="space-y-1.5">
-                <div className="flex items-center gap-2"><span className="w-9 text-[0.58rem] text-neon-green">ورود</span><div className="h-5 flex-1 overflow-hidden rounded-md bg-white/[0.04]"><motion.div initial={{ width: 0 }} animate={{ width: `${item.inflow > 0 ? Math.max(6, item.inflow / maxValue * 100) : 0}%` }} transition={{ duration: .65, delay: index * .04 }} className="flex h-full min-w-0 items-center justify-end rounded-md bg-gradient-to-r from-neon-green/35 to-neon-green px-1.5 text-[0.55rem] text-[#04120d]" style={{ fontWeight: 900 }}>{item.inflow > 0 && <bdi dir="ltr">+{formatNumber(item.inflow)}</bdi>}</motion.div></div></div>
-                <div className="flex items-center gap-2"><span className="w-9 text-[0.58rem] text-[#FF5B7F]">خروج</span><div className="h-5 flex-1 overflow-hidden rounded-md bg-white/[0.04]"><motion.div initial={{ width: 0 }} animate={{ width: `${item.outflow > 0 ? Math.max(6, item.outflow / maxValue * 100) : 0}%` }} transition={{ duration: .65, delay: index * .04 + .05 }} className="flex h-full min-w-0 items-center justify-end rounded-md bg-gradient-to-r from-[#FF5B7F]/35 to-[#FF5B7F] px-1.5 text-[0.55rem] text-[#21040b]" style={{ fontWeight: 900 }}>{item.outflow > 0 && <bdi dir="ltr">−{formatNumber(item.outflow)}</bdi>}</motion.div></div></div>
+                <div className="flex items-center gap-2"><span className="w-9 text-[0.58rem] text-neon-green">ورود</span><div className="h-5 flex-1 overflow-hidden rounded-md bg-white/[0.04]"><motion.div initial={{ width: 0 }} animate={{ width: `${item.inflow > 0 ? item.inflow / maxValue * 100 : 0}%` }} transition={{ duration: .65, delay: index * .04 }} className="flex h-full min-w-0 items-center justify-end rounded-md bg-gradient-to-r from-neon-green/35 to-neon-green" style={{ fontWeight: 900 }}></motion.div></div><bdi dir="ltr" className="w-16 shrink-0 text-right text-xs font-bold tabular-nums text-neon-green">{item.inflow > 0 ? `+${formatNumber(item.inflow)}` : '—'}</bdi></div>
+                <div className="flex items-center gap-2"><span className="w-9 text-[0.58rem] text-[#FF5B7F]">خروج</span><div className="h-5 flex-1 overflow-hidden rounded-md bg-white/[0.04]"><motion.div initial={{ width: 0 }} animate={{ width: `${item.outflow > 0 ? item.outflow / maxValue * 100 : 0}%` }} transition={{ duration: .65, delay: index * .04 + .05 }} className="flex h-full min-w-0 items-center justify-end rounded-md bg-gradient-to-r from-[#FF5B7F]/35 to-[#FF5B7F]" style={{ fontWeight: 900 }}></motion.div></div><bdi dir="ltr" className="w-16 shrink-0 text-right text-xs font-bold tabular-nums text-[#ff9bb2]">{item.outflow > 0 ? `−${formatNumber(item.outflow)}` : '—'}</bdi></div>
               </div>
             </div>
           )
