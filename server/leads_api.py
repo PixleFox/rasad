@@ -16,7 +16,7 @@ import b2b_api
 from http_transfer import prepare_json
 from manager_catalog import CATALOG as MANAGER_CATALOG, annotate_payload as annotate_manager_payload
 
-from fipiran_store import compare_snapshot, fund_catalog_health, overlay_current_snapshot, read_compare_cache, write_compare_cache
+from fipiran_store import compare_snapshot, fipiran_redemption_observations, fund_catalog_health, overlay_current_snapshot, read_compare_cache, write_compare_cache
 from fund_views import detail_payload, light_payload, monthly_dividend_fixed_income_payload, prior_start, rankings_payload
 from fixed_income_rates import calculate_fixed_income_daily_rates, calculate_fixed_income_market_returns
 from fund_flow_history import calculate_category_flow_history, calculate_fund_flow_history
@@ -775,6 +775,11 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(400, {'error': 'invalid date'})
         try:
             requested_date = datetime.strptime(requested_day, '%Y-%m-%d').date()
+            if query.get('view') == ['fipiran-nav']:
+                return self.send_json(200, {
+                    'source': 'fipiran', 'date': requested_day,
+                    'items': fipiran_redemption_observations(requested_date),
+                }, 'public, max-age=60')
             cached = read_compare_cache(requested_day)
             if cached:
                 # Materialized snapshots are rebuilt by ingestion; keep the

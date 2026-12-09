@@ -167,7 +167,6 @@ function normalize(it) {
     // NAV used as the basis for range-return computation (redemption NAV,
     // falling back to statistical/issue NAV when missing).
     navRet: positiveOrNull(it.cancelNav) ?? positiveOrNull(it.statisticalNav) ?? positiveOrNull(it.issueNav),
-    redemptionNav: positiveOrNull(it.cancelNav),
     // Raw NAVs (for reserve / bubble metrics)
     statNav: positiveOrNull(it.statisticalNav),
     cancelNav: positiveOrNull(it.cancelNav),
@@ -1111,34 +1110,63 @@ export async function fetchRangeReturns(startISO, endISO, options = {}) {
     includeRedemptionNavReturn = false,
   } = options
   // Fetch both endpoints in parallel
-  const [endSnap, startSnap] = await Promise.all([
+  const navKey = (row) => JSON.stringify([String(row.regNo || '').trim(), String(row.symbol || '').trim().replace(/ك/g, 'ک').replace(/[يى]/g, 'ی')])
+  const fetchFipiranNav = async (date) => {
+    const response = await fetch(`/api/funds/compare?date=${encodeURIComponent(date)}&view=fipiran-nav`)
+    if (!response.ok) throw new Error('Fipiran NAV unavailable')
+    const payload = await response.json()
+    if (payload.source !== 'fipiran') throw new Error('Unexpected NAV source')
+    return new Map(payload.items.map((row) => [navKey(row), row]))
+  }
+  const [endSnap, startSnap, navEnd, navStart] = await Promise.all([
     fetchFundCompare(endISO, options),
     fetchFundCompare(startISO, options),
+    includeRedemptionNavReturn ? fetchFipiranNav(endISO).catch(() => null) : null,
+    includeRedemptionNavReturn ? fetchFipiranNav(startISO).catch(() => null) : null,
   ])
 
   const startById = new Map(startSnap.funds.map((f) => [fundIdentityKey(f), f]))
 
+  const identitiesByReg = new Map()
+  if (includeRedemptionNavReturn) {
+    for (const fund of [...startSnap.funds, ...endSnap.funds]) {
+      const reg = String(fund.regNo || '').trim()
+      if (!reg) continue
+      if (!identitiesByReg.has(reg)) identitiesByReg.set(reg, new Set())
+      identitiesByReg.get(reg).add(fundIdentityKey(fund))
+    }
+  }
+  const observationFor = (observations, fund) => {
+    if (!observations) return null
+    const reg = String(fund.regNo || '').trim()
+    const exact = observations.get(navKey(fund))
+    if (identitiesByReg.get(reg)?.size !== 1) return fund.symbol ? exact : null
+    // Some historical Fipiran rows omit the symbol. Only match the
+    // registration number alone when it maps to a single fund identity.
+    const unsymbolized = observations.get(navKey({ regNo: reg }))
+    return unsymbolized && (!exact || unsymbolized.date > exact.date) ? unsymbolized : exact
+  }
   const funds = endSnap.funds.map((f) => {
     const s = startById.get(fundIdentityKey(f))
     const startValue = positiveOrNull(s?.returnValue) ?? positiveOrNull(s?.navRet)
     const endValue = positiveOrNull(f.returnValue) ?? positiveOrNull(f.navRet)
     const rangeReturn = startValue && endValue ? comparableRangeReturn(s, f, fundIdentityKey(f)) : null
     const tsetmcMarket = s?.returnValueSource === 'tsetmc-market' && f.returnValueSource === 'tsetmc-market'
-    // Market prices may own the preferred return series without replacing NAV itself.
-    const navStartDate = s?.navDate || s?.dataDate || null
-    const navEndDate = f.navDate || f.dataDate || null
-    const navReturn = includeRedemptionNavReturn && s?.redemptionNav > 0 && f.redemptionNav > 0 &&
+    const a = observationFor(navStart, s || f)
+    const b = observationFor(navEnd, f)
+    const navStartDate = a?.date ?? null
+    const navEndDate = b?.date ?? null
+    const navReturn = a?.nav > 0 && b?.nav > 0 &&
       navStartDate && navEndDate && navStartDate < navEndDate
       ? comparableRangeReturn(
-        { ...s, returnValue: s.redemptionNav, returnValueDate: navStartDate, returnValueSource: 'redemption-nav', returnValueBasis: null },
-        { ...f, returnValue: f.redemptionNav, returnValueDate: navEndDate, returnValueSource: 'redemption-nav', returnValueBasis: null },
+        { units: a.units, returnValue: a.nav, returnValueDate: navStartDate, returnValueSource: 'fipiran-nav', returnValueBasis: null },
+        { units: b.units, returnValue: b.nav, returnValueDate: navEndDate, returnValueSource: 'fipiran-nav', returnValueBasis: null },
         fundIdentityKey(f),
       ) : null
     return {
       ...f,
       ...(includeRedemptionNavReturn ? {
         navRangeReturn: navReturn, navRangeStartDate: navStartDate, navRangeEndDate: navEndDate,
-        navRangeStartSource: s?.navSource ?? null, navRangeEndSource: f.navSource ?? null,
       } : {}),
       rangeReturn,
       rangeSource: tsetmcMarket ? 'market' : 'nav',

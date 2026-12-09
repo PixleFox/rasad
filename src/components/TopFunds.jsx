@@ -28,11 +28,6 @@ import {
 
 // react-multi-date-picker DateObject → timezone-safe ISO string
 const objToISO = (dobj) => dateToISO(dobj.toDate())
-const navSourceLabel = (source) => source?.startsWith('tsetmc') ? 'TSETMC' : source?.startsWith('fipiran') ? 'فیپیران' : null
-const navBasisLabel = (fund) => {
-  const sources = [...new Set([fund.navRangeStartSource, fund.navRangeEndSource].map(navSourceLabel).filter(Boolean))]
-  return sources.length ? `NAV ابطال (${sources.join(' و ')})` : 'NAV ابطال'
-}
 
 export default function TopFunds() {
   const [startISO, setStartISO] = useState(() => monthsBeforeISO(todayISO(), 1))
@@ -197,7 +192,7 @@ export default function TopFunds() {
         </motion.div>
 
         <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label="مبنای رتبه‌بندی بازدهی">
-          {[['market', 'قیمت تعدیل‌شدهٔ بازار'], ['nav', 'خالص ارزش دارایی (NAV)']].map(([key, label]) => (
+          {[['market', 'TSETMC — قیمت تعدیل‌شده'], ['nav', 'فیپیران — NAV ابطال']].map(([key, label]) => (
             <button type="button" key={key} aria-pressed={basis === key} onClick={() => setBasis(key)}
               className={`rounded-lg border px-3 py-2 text-xs ${basis === key ? 'border-neon-cyan/50 text-neon-cyan' : 'border-white/10 text-text-muted'}`}>
               {label}
@@ -249,7 +244,7 @@ export default function TopFunds() {
           ) : rows.length === 0 ? (
             <div className="px-6 py-16 text-center">
               <p className="text-text-muted text-sm font-dana" style={{ fontWeight: 600 }}>
-                صندوقی در این دسته برای این بازه یافت نشد.
+                {basis === 'nav' ? 'برای این دسته و بازه، دو مشاهدهٔ قابل‌مقایسه از NAV ابطال فیپیران پیدا نشد.' : 'برای این دسته و بازه، بازده قیمت تعدیل‌شدهٔ TSETMC در دسترس نیست.'}
               </p>
             </div>
           ) : (
@@ -348,7 +343,7 @@ export default function TopFunds() {
                     <bdi dir="ltr">{fmtPercent(fund.rangeReturn)}</bdi>
                   </span>
                   </div>
-                  <span className="text-xs text-text-primary">{basis === 'market' ? 'قیمت تعدیل‌شدهٔ بازار' : navBasisLabel(fund)}</span>
+                  <span className="text-xs text-text-primary">{basis === 'market' ? 'قیمت تعدیل‌شدهٔ بازار (TSETMC)' : 'NAV ابطال (فیپیران)'}</span>
                   <span className="text-xs text-text-muted">{fund.rangeReturnStartDate && fund.rangeReturnEndDate ? `${toJalali(fund.rangeReturnStartDate)} تا ${toJalali(fund.rangeReturnEndDate)}` : 'تاریخ مؤثر نامشخص'}</span>
                 </div>
               </motion.div>
@@ -358,7 +353,7 @@ export default function TopFunds() {
 
         {/* Note */}
         <p id="home-ranking-method" className="scroll-mt-24 text-center text-text-muted text-xs font-dana mt-4" style={{ fontWeight: 600 }}>
-          روش رتبه‌بندی: در هر دسته و مبنا، بازده از نسبت مقدار پایان به شروع، پس از اعمال تعدیل‌های ثبت‌شده، محاسبه و نزولی مرتب می‌شود. قیمت تعدیل‌شده از TSETMC و NAV ابطال از فیپیران یا TSETMC می‌آید. ردیف‌هایی که دادهٔ قابل‌مقایسه ندارند نمایش داده نمی‌شوند. تاریخ مؤثر ممکن است با تاریخ درخواستی فرق داشته باشد.
+          روش رتبه‌بندی: بازده‌ها در هر تب جداگانه مرتب می‌شوند. تب TSETMC فقط قیمت تعدیل‌شدهٔ بازار و تب فیپیران فقط NAV ابطال فیپیران را در هر دو سر بازه به کار می‌برد. در تب فیپیران، مشاهدهٔ بیش از هفت روز قبل از تاریخ درخواستی استفاده نمی‌شود و منبع دیگری جایگزین نمی‌شود.
         </p>
         <div className="mt-6 flex justify-center">
           <Link

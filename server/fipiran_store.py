@@ -348,6 +348,26 @@ def read_snapshots(days):
     }
 
 
+def fipiran_redemption_observations(requested):
+    """Unmerged Fipiran rows only; never use older than seven calendar days."""
+    days = [(requested - timedelta(days=i)).isoformat() for i in range(8)]
+    snapshots = read_snapshots(days)
+    observations = {}
+    for day in days:
+        for item in snapshots.get(day, {}).get('items', []):
+            reg = str(item.get('regNo') or '').strip()
+            symbol = str(item.get('smallSymbolName') or '').strip()
+            effective = str(item.get('date') or day)[:10]
+            nav = positive_number(item.get('cancelNav'))
+            if not reg or not nav or not days[-1] <= effective <= days[0]:
+                continue
+            key = (reg, symbol)
+            if key not in observations or effective > observations[key]['date']:
+                observations[key] = dict(regNo=reg, symbol=symbol, date=effective, nav=nav,
+                                         units=positive_number(item.get('investedUnits')))
+    return list(observations.values())
+
+
 def read_older_stored_snapshots(before_day, limit=180):
     """Read older local observations without making historical source calls."""
     with connect() as db:
