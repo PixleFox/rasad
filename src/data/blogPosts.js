@@ -1,4 +1,7 @@
+import { copperExchangePost } from './copperExchangePost.js'
+
 export const blogPosts = [
+  copperExchangePost,
   {
     "slug": "40-percent-investment-fund",
     "title": "صندوق سرمایه گذاری 40 درصدی",
@@ -4499,6 +4502,7 @@ export const blogPosts = [
         "label": "صندوق مس چیست؟ راهنمای صندوق مبتنی بر مس در ایران",
         "to": "/blog/copper-fund-iran/"
       },
+      { "label": "صندوق سرمایه گذاری مس در بورس", "to": "/blog/copper-investment-fund-stock-exchange/" },
       {
         "label": "مقایسه صندوق‌های کالایی",
         "to": "/funds/commodity"
@@ -6230,6 +6234,7 @@ export const blogPosts = [
         "label": "صندوق‌های سرمایه‌گذاری مس در جهان و ETFهای مس",
         "to": "/blog/global-copper-funds-etfs/"
       },
+      { "label": "صندوق سرمایه گذاری مس در بورس", "to": "/blog/copper-investment-fund-stock-exchange/" },
       {
         "label": "مقایسه صندوق‌های کالایی",
         "to": "/funds/commodity"
