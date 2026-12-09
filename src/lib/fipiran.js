@@ -167,6 +167,7 @@ function normalize(it) {
     // NAV used as the basis for range-return computation (redemption NAV,
     // falling back to statistical/issue NAV when missing).
     navRet: positiveOrNull(it.cancelNav) ?? positiveOrNull(it.statisticalNav) ?? positiveOrNull(it.issueNav),
+    redemptionNav: positiveOrNull(it.cancelNav),
     // Raw NAVs (for reserve / bubble metrics)
     statNav: positiveOrNull(it.statisticalNav),
     cancelNav: positiveOrNull(it.cancelNav),
@@ -1107,6 +1108,7 @@ export async function fetchRangeReturns(startISO, endISO, options = {}) {
     useEtfMarketReturns = false,
     etfMarketTypes = null,
     marketPriceField = 'pDrCotVal',
+    includeRedemptionNavReturn = false,
   } = options
   // Fetch both endpoints in parallel
   const [endSnap, startSnap] = await Promise.all([
@@ -1122,8 +1124,22 @@ export async function fetchRangeReturns(startISO, endISO, options = {}) {
     const endValue = positiveOrNull(f.returnValue) ?? positiveOrNull(f.navRet)
     const rangeReturn = startValue && endValue ? comparableRangeReturn(s, f, fundIdentityKey(f)) : null
     const tsetmcMarket = s?.returnValueSource === 'tsetmc-market' && f.returnValueSource === 'tsetmc-market'
+    // Market prices may own the preferred return series without replacing NAV itself.
+    const navStartDate = s?.navDate || s?.dataDate || null
+    const navEndDate = f.navDate || f.dataDate || null
+    const navReturn = includeRedemptionNavReturn && s?.redemptionNav > 0 && f.redemptionNav > 0 &&
+      navStartDate && navEndDate && navStartDate < navEndDate
+      ? comparableRangeReturn(
+        { ...s, returnValue: s.redemptionNav, returnValueDate: navStartDate, returnValueSource: 'redemption-nav', returnValueBasis: null },
+        { ...f, returnValue: f.redemptionNav, returnValueDate: navEndDate, returnValueSource: 'redemption-nav', returnValueBasis: null },
+        fundIdentityKey(f),
+      ) : null
     return {
       ...f,
+      ...(includeRedemptionNavReturn ? {
+        navRangeReturn: navReturn, navRangeStartDate: navStartDate, navRangeEndDate: navEndDate,
+        navRangeStartSource: s?.navSource ?? null, navRangeEndSource: f.navSource ?? null,
+      } : {}),
       rangeReturn,
       rangeSource: tsetmcMarket ? 'market' : 'nav',
       rangeReturnStartDate: s?.returnValueDate ?? null,

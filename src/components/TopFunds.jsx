@@ -28,6 +28,11 @@ import {
 
 // react-multi-date-picker DateObject → timezone-safe ISO string
 const objToISO = (dobj) => dateToISO(dobj.toDate())
+const navSourceLabel = (source) => source?.startsWith('tsetmc') ? 'TSETMC' : source?.startsWith('fipiran') ? 'فیپیران' : null
+const navBasisLabel = (fund) => {
+  const sources = [...new Set([fund.navRangeStartSource, fund.navRangeEndSource].map(navSourceLabel).filter(Boolean))]
+  return sources.length ? `NAV ابطال (${sources.join(' و ')})` : 'NAV ابطال'
+}
 
 export default function TopFunds() {
   const [startISO, setStartISO] = useState(() => monthsBeforeISO(todayISO(), 1))
@@ -45,7 +50,7 @@ export default function TopFunds() {
     let cancelled = false
     setLoading(true)
     setError(null)
-    fetchRangeReturns(startISO, endISO)
+    fetchRangeReturns(startISO, endISO, { includeRedemptionNavReturn: true })
       .then((res) => {
         if (cancelled) return
         setFunds(res.funds)
@@ -61,7 +66,16 @@ export default function TopFunds() {
     }
   }, [startISO, endISO, retry])
 
-  const rows = topByRange(funds.filter((fund) => fund.rangeSource === basis && !(String(fund.regNo) === ASAMID_REG_NO && endISO >= ASAMID_LIQUIDATED_ON)), activeType, 5)
+  const activeFunds = funds.filter((fund) => !(String(fund.regNo) === ASAMID_REG_NO && endISO >= ASAMID_LIQUIDATED_ON))
+  const comparableFunds = basis === 'nav'
+    ? activeFunds.map((fund) => ({
+      ...fund,
+      rangeReturn: fund.navRangeReturn,
+      rangeReturnStartDate: fund.navRangeStartDate,
+      rangeReturnEndDate: fund.navRangeEndDate,
+    }))
+    : activeFunds.filter((fund) => fund.rangeSource === 'market')
+  const rows = topByRange(comparableFunds, activeType, 5)
 
   const pickerInputClass =
     'bg-surface/70 border border-neon-cyan/20 rounded-lg px-3 py-2 text-sm text-text-primary font-dana cursor-pointer hover:border-neon-cyan/40 focus:border-neon-cyan/60 focus:outline-none transition-colors duration-200 w-32 text-center'
@@ -334,7 +348,7 @@ export default function TopFunds() {
                     <bdi dir="ltr">{fmtPercent(fund.rangeReturn)}</bdi>
                   </span>
                   </div>
-                  <span className="text-xs text-text-primary">{basis === 'market' ? 'قیمت تعدیل‌شدهٔ بازار' : 'NAV (فیپیران)'}</span>
+                  <span className="text-xs text-text-primary">{basis === 'market' ? 'قیمت تعدیل‌شدهٔ بازار' : navBasisLabel(fund)}</span>
                   <span className="text-xs text-text-muted">{fund.rangeReturnStartDate && fund.rangeReturnEndDate ? `${toJalali(fund.rangeReturnStartDate)} تا ${toJalali(fund.rangeReturnEndDate)}` : 'تاریخ مؤثر نامشخص'}</span>
                 </div>
               </motion.div>
@@ -344,7 +358,7 @@ export default function TopFunds() {
 
         {/* Note */}
         <p id="home-ranking-method" className="scroll-mt-24 text-center text-text-muted text-xs font-dana mt-4" style={{ fontWeight: 600 }}>
-          روش رتبه‌بندی: در هر دسته و مبنا، بازده از نسبت مقدار پایان به شروع، پس از اعمال تعدیل‌های ثبت‌شده، محاسبه و نزولی مرتب می‌شود. منبع قیمت تعدیل‌شده TSETMC و منبع NAV فیپیران است. تاریخ مؤثر ممکن است به‌دلیل تعطیلی بازار یا نبود داده با تاریخ درخواستی فرق داشته باشد.
+          روش رتبه‌بندی: در هر دسته و مبنا، بازده از نسبت مقدار پایان به شروع، پس از اعمال تعدیل‌های ثبت‌شده، محاسبه و نزولی مرتب می‌شود. قیمت تعدیل‌شده از TSETMC و NAV ابطال از فیپیران یا TSETMC می‌آید. ردیف‌هایی که دادهٔ قابل‌مقایسه ندارند نمایش داده نمی‌شوند. تاریخ مؤثر ممکن است با تاریخ درخواستی فرق داشته باشد.
         </p>
         <div className="mt-6 flex justify-center">
           <Link
