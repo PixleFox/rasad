@@ -264,6 +264,10 @@ def rankings_payload(end_payload, start_payload, prior_payload, fund_type=0, mod
 
     def metric(item, prior=False):
         key = identity(item)
+        reference = start_payload.get('date') if prior else end_payload.get('date')
+        # Official issuer notice: asamidfund.ir (liquidated; retain historical data).
+        if str(item.get('regNo') or '') == '11626' and str(reference or '') >= '2026-07-18':
+            return None
         if mode == 'aum':
             target = start_items.get(key, {}) if prior else item
             return aum_value(target) if metric_eligible(target, 'aum') else None

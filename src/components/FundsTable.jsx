@@ -70,7 +70,7 @@ export default function FundsTable({
   const location = useLocation()
   const [query, setQuery] = useState(() => searchParams.get('q') || '')
   const [phoneModalOpen, setPhoneModalOpen] = useState(false)
-  const [exportBusy, setExportBusy] = useState(false)
+  const [exportError, setExportError] = useState('')
   const [pngBusy, setPngBusy] = useState(false)
   const [customizerOpen, setCustomizerOpen] = useState(false)
   const [columnPrefs, setColumnPrefs] = useState(null)
@@ -289,17 +289,16 @@ export default function FundsTable({
     }),
   })).filter((col) => visibleColumns.some((visible) => visible.key === col.key))
   const canExport = exportEnabled && !loading && !error && sorted.length > 0
-  const finishExport = async (phone) => {
-    setExportBusy(true)
+  const finishExport = (phone) => {
+    setExportError('')
     try {
-      await recordExportLead({ phone, page: window.location.pathname, fileName: exportFileName })
+      exportRowsToCsv({ columns: exportColumns, rows: sorted, fileName: exportFileName })
+      setPhoneModalOpen(false)
+      void recordExportLead({ phone, page: window.location.pathname, fileName: exportFileName }).catch(() => {})
     } catch {
-      // The export remains available if the lead service is temporarily unavailable.
-    } finally {
-      setExportBusy(false)
+      setExportError('ساخت فایل انجام نشد. دوباره تلاش کنید.')
       setPhoneModalOpen(false)
     }
-    exportRowsToCsv({ columns: exportColumns, rows: sorted, fileName: exportFileName })
   }
   const handleExport = () => {
     if (!canExport) return
@@ -359,7 +358,7 @@ export default function FundsTable({
     <div className="overflow-visible rounded-lg border border-neon-cyan/10 bg-surface/40 backdrop-blur-sm">
       <PhoneCaptureModal
         open={phoneModalOpen}
-        busy={exportBusy}
+        busy={false}
         onClose={() => setPhoneModalOpen(false)}
         onSubmit={(phone) => finishExport(saveExportPhone(phone))}
       />
@@ -418,6 +417,7 @@ export default function FundsTable({
               <input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
+                aria-label={searchPlaceholder || 'جست‌وجو در جدول'}
                 placeholder={searchPlaceholder}
                 className="h-10 w-full rounded-lg border border-neon-cyan/15 bg-space/45 py-2 pr-8 pl-3 text-sm font-dana text-text-primary outline-none transition-colors placeholder:text-text-muted/60 focus:border-neon-cyan/50 sm:h-auto sm:text-xs"
                 style={{ fontWeight: 600 }}
@@ -481,7 +481,7 @@ export default function FundsTable({
                         item.visible ? 'text-neon-cyan hover:bg-neon-cyan/10' : 'text-text-muted/45 hover:bg-white/5 hover:text-text-muted'
                       }`}
                       title={item.visible ? 'مخفی کردن ستون' : 'نمایش ستون'}
-                      aria-label={item.visible ? 'مخفی کردن ستون' : 'نمایش ستون'}
+                      aria-label={`${item.visible ? 'مخفی کردن' : 'نمایش'} ستون ${item.label || item.key}`}
                     >
                       {item.visible ? <Eye size={15} /> : <EyeOff size={15} />}
                     </button>
@@ -524,7 +524,15 @@ export default function FundsTable({
           )}
         </div>
       )}
+      {exportError && <p role="alert" className="p-3 text-sm text-rose-300">{exportError}</p>}
       <div className="md:hidden">
+        {visibleColumns.some((col) => col.sortVal) && !loading && <div className="flex flex-wrap gap-2 p-3">
+          <select aria-label="مرتب‌سازی بر اساس" value={sortKey || ''} className="rounded border border-white/15 bg-surface p-2 text-sm text-white" onChange={(event) => setSortKey(event.target.value || null)}>
+            <option value="">ترتیب پیش‌فرض</option>
+            {visibleColumns.filter((col) => col.sortVal).map((col) => <option key={col.key} value={col.key}>{col.label}</option>)}
+          </select>
+          {sortKey && <button type="button" className="rounded border border-white/15 px-3 text-xs" onClick={() => setSortDir((dir) => dir === 'asc' ? 'desc' : 'asc')}>{sortDir === 'asc' ? 'صعودی' : 'نزولی'}</button>}
+        </div>}
         {loading ? (
           <div className="space-y-2 p-2">
             {Array.from({ length: 6 }).map((_, i) => (
@@ -606,7 +614,8 @@ export default function FundsTable({
               {visibleColumns.map((col) => (
                 <th
                   key={col.key}
-                  onClick={() => toggleSort(col)}
+                  scope="col"
+                  aria-sort={col.sortVal && sortKey === col.key ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
                   className={`px-2 py-3.5 font-normal ${col.key === 'name' ? 'w-px whitespace-nowrap' : 'whitespace-normal leading-5'} ${
                     col.align === 'start' ? 'text-right' : 'text-center'
                   } ${col.sortVal ? 'cursor-pointer hover:text-neon-cyan transition-colors select-none' : ''} ${
@@ -616,9 +625,9 @@ export default function FundsTable({
                 >
                   <span className="inline-flex items-center gap-1">
                     <ColumnHeaderLabel column={col} />
-                    {col.sortVal && sortKey === col.key && (
-                      <span className="text-neon-cyan">{sortDir === 'desc' ? <ChevronDown size={13} /> : <ChevronUp size={13} />}</span>
-                    )}
+                    {col.sortVal && <button type="button" aria-label={`مرتب‌سازی بر اساس ${col.label}`} onClick={() => toggleSort(col)} className="rounded px-1 text-neon-cyan focus-visible:outline">
+                      {sortKey === col.key && sortDir === 'asc' ? <ChevronUp size={13} aria-hidden="true" /> : <ChevronDown size={13} aria-hidden="true" />}
+                    </button>}
                   </span>
                 </th>
               ))}

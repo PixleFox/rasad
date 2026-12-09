@@ -238,6 +238,7 @@ export default function Benchmark({ variant = 'fund' }) {
     const controller = new AbortController()
     setLoading(true)
     setError('')
+    const timeout = setTimeout(() => { setError('دریافت تاریخچه بیش از حد طول کشید؛ بازه کوتاه‌تری انتخاب کنید.'); setLoading(false); controller.abort() }, 20000)
     fetch(`${endpoint}?start=${encodeURIComponent(start)}&end=${encodeURIComponent(end)}&maxPoints=${isManager ? 160 : 240}`, { signal: controller.signal })
       .then((response) => response.ok ? response.json() : Promise.reject(new Error('داده تاریخی در دسترس نیست.')))
       .then((payload) => {
@@ -245,8 +246,8 @@ export default function Benchmark({ variant = 'fund' }) {
         setSelected((current) => current.length ? current.filter((id) => payload.funds.some((fund) => fund.id === id)) : payload.funds.map((fund) => fund.id))
       })
       .catch((reason) => { if (reason.name !== 'AbortError') setError(reason.message || 'خطا در دریافت داده') })
-      .finally(() => { if (!controller.signal.aborted) setLoading(false) })
-    return () => controller.abort()
+      .finally(() => { clearTimeout(timeout); if (!controller.signal.aborted) setLoading(false) })
+    return () => { clearTimeout(timeout); controller.abort() }
   }, [start, end, endpoint])
 
   const metricsById = useMemo(() => Object.fromEntries(data.funds.map((fund) => [fund.id, growthMetrics(fund.series)])), [data.funds])
@@ -270,7 +271,7 @@ export default function Benchmark({ variant = 'fund' }) {
             <a href={isManager ? '/benchmark' : '/benchmark/managers'} className="rounded-xl border border-neon-cyan/20 bg-neon-cyan/[0.06] px-3 py-2 text-[0.68rem] text-neon-cyan transition hover:bg-neon-cyan/[0.12] hover:text-white">{isManager ? 'مقایسه صندوق‌ها' : 'مقایسه شرکت‌ها'}</a>
           </div>
           <h1 className="text-3xl text-white sm:text-4xl" style={{ fontWeight: 950 }}>مقایسه رشد AUM {entityNoun}‌ها</h1>
-          <p className="mt-2 text-sm text-text-muted">شیب رشد مجموع دارایی تحت مدیریت {data.funds.length || (isManager ? 9 : 10)} {entityNoun} در یک نمودار</p>
+          <p className="mt-2 text-sm text-text-muted">مقایسه شیب رشد دارایی تحت مدیریت {entityNoun}‌ها در بازه انتخابی</p>
         </header>
 
         <section className="overflow-hidden rounded-3xl border border-neon-cyan/15 bg-[#0a121d]/90 shadow-[0_24px_80px_rgba(0,0,0,.28)]">

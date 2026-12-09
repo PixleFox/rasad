@@ -3,6 +3,7 @@ import { Calculator, Check, Search, TrendingUp } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { faNum, fetchFundCompare, todayISO, toJalali } from '../lib/fipiran'
 
+const normalizeSearch = (value) => value.normalize('NFKC').replace(/ك/g, 'ک').replace(/[يى]/g, 'ی').toLocaleLowerCase('fa').trim()
 const numeric = (value) => Math.max(0, Number(value) || 0)
 const money = (value) => `${faNum(Math.round(value))} تومان`
 const pct = (value) => `${faNum(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}٪`
@@ -30,8 +31,8 @@ function AmountInput({ value, onChange, ...props }) {
   return <input {...props} ref={inputRef} type="text" inputMode="numeric" value={formatAmount(value)}
     onChange={(event) => {
       const input = event.currentTarget
-      const digits = amountDigits(input.value)
-      const before = amountDigits(input.value.slice(0, input.selectionStart)).length
+      const digits = (/[-−]/.test(input.value) ? '-' : '') + amountDigits(input.value)
+      const before = amountDigits(input.value.slice(0, input.selectionStart)).length + (digits.startsWith('-') && input.selectionStart > 0 ? 1 : 0)
       const formatted = formatAmount(digits)
       let caret = 0
       for (let seen = 0; caret < formatted.length && seen < before; caret++) {
@@ -57,7 +58,7 @@ function NumberField({ index, label, value, onChange, suffix, step, caption, gro
     <span className="mb-2 flex items-center gap-2 text-xs text-slate-200" style={{ fontWeight: 850 }}><b className="grid h-5 w-5 place-items-center rounded-full bg-cyan-300/15 text-[0.65rem] text-cyan-200">{index}</b>{label}</span>
     <span className="flex h-14 items-center overflow-hidden rounded-xl border border-white/10 bg-[#080d16] focus-within:border-cyan-300/60 focus-within:ring-2 focus-within:ring-cyan-300/10">{grouped
       ? <AmountInput {...inputProps} value={value} onChange={onChange} />
-      : <input {...inputProps} type="number" min="0" step={step} value={value} onChange={(event) => onChange(event.target.value)} />}<span className="border-r border-white/10 px-3 text-xs text-slate-400">{suffix}</span></span>
+      : <input {...inputProps} type="number" step={step} value={value} onChange={(event) => onChange(event.target.value)} />}<span className="border-r border-white/10 px-3 text-xs text-slate-400">{suffix}</span></span>
     {caption && <small className="mt-1.5 block text-[0.67rem] text-cyan-100/70">{caption}</small>}
   </label>
 }
@@ -94,22 +95,31 @@ export default function InvestmentFundProfitCalculator() {
   }, [])
 
   const matches = useMemo(() => {
-    const normalized = query.trim().toLocaleLowerCase('fa')
-    const source = normalized ? funds.filter((fund) => `${fund.name} ${fund.symbol || ''} ${fund.manager || ''}`.toLocaleLowerCase('fa').includes(normalized)) : funds
+    const normalized = normalizeSearch(query)
+    const source = normalized ? funds.filter((fund) => normalizeSearch(`${fund.name} ${fund.symbol || ''} ${fund.manager || ''}`).includes(normalized)) : funds
     return source.slice(0, 8)
   }, [funds, query])
 
-  const effectiveRate = rateSource === 'fund' ? Number(selectedFund?.oneYearReturn) : numeric(annualRate)
+  const effectiveRate = rateSource === 'fund' ? Number(selectedFund?.oneYearReturn) : annualRate === '' ? NaN : Number(annualRate)
+  const principal = amount === '' ? NaN : Number(amount)
+  const term = months === '' ? NaN : Number(months)
+  const inputError = !Number.isSafeInteger(principal) || principal <= 0
+    ? 'مبلغ باید عدد صحیح مثبت و در محدودهٔ قابل محاسبه باشد.'
+    : !Number.isInteger(term) || term < 1 || term > 600
+      ? 'مدت باید عدد صحیح بین ۱ تا ۶۰۰ ماه باشد.'
+      : (rateSource === 'manual' || selectedFund) && (!Number.isFinite(effectiveRate) || effectiveRate < -100)
+        ? 'نرخ سالانه باید عددی برابر یا بیشتر از منفی ۱۰۰ درصد باشد.'
+        : null
   const result = useMemo(() => {
-    if (!Number.isFinite(effectiveRate)) return null
-    const principal = numeric(amount)
-    const termYears = numeric(months) / 12
+    if (inputError || !Number.isFinite(effectiveRate)) return null
     const rate = effectiveRate / 100
-    const finalValue = method === 'compound' ? principal * Math.pow(Math.max(0.000001, 1 + rate), termYears) : principal * (1 + rate * termYears)
-    const safeFinal = Math.max(0, finalValue)
-    const profit = safeFinal - principal
-    return { finalValue: safeFinal, profit, periodReturn: principal > 0 ? (profit / principal) * 100 : 0, annualRate: effectiveRate }
-  }, [amount, effectiveRate, method, months])
+    const years = term / 12
+    const factor = method === 'compound' ? (1 + rate) ** years : Math.max(0, 1 + rate * years)
+    const finalValue = principal * factor
+    if (!Number.isSafeInteger(Math.round(finalValue))) return null
+    return { finalValue, profit: finalValue - principal, periodReturn: (factor - 1) * 100, annualRate: effectiveRate }
+  }, [inputError, principal, effectiveRate, method, term])
+  const resultError = inputError || (!result && Number.isFinite(effectiveRate) ? 'نتیجه از محدودهٔ دقت محاسبه بزرگ‌تر است؛ مبلغ یا مدت را کمتر کنید.' : null)
 
   const chooseFund = (fund) => {
     setSelectedFund(fund)
@@ -132,7 +142,7 @@ export default function InvestmentFundProfitCalculator() {
         {rateSource === 'manual' ? <div className="mt-4 max-w-sm"><NumberField index="٪" label="نرخ سود سالانه" value={annualRate} onChange={setAnnualRate} suffix="درصد" step="0.1" caption="مثلاً برای نرخ ۳۵ درصد، عدد ۳۵ را وارد کنید." /><QuickChoices value={annualRate} onChange={setAnnualRate} items={[{ value: 25, label: '۲۵٪' }, { value: 30, label: '۳۰٪' }, { value: 35, label: '۳۵٪' }, { value: 40, label: '۴۰٪' }]} /></div> : <div className="relative mt-4"><label className="block"><span className="mb-2 block text-xs text-slate-300">نام یا نماد صندوق</span><span className="flex h-14 items-center rounded-xl border border-white/10 bg-[#080d16] px-3 focus-within:border-cyan-300/50"><Search size={17} className="ml-2 text-slate-500" /><input value={query} onFocus={() => setOpen(true)} onChange={(event) => { setQuery(event.target.value); setSelectedFund(null); setOpen(true) }} placeholder="مثلاً آفاق، یاقوت یا عیار…" className="min-w-0 flex-1 bg-transparent text-sm text-white outline-none placeholder:text-slate-600" /></span></label>{open && <div className="absolute z-20 mt-2 max-h-72 w-full overflow-auto rounded-2xl border border-white/10 bg-[#0a101a] p-1.5 shadow-2xl">{!funds.length && !error && <p className="px-3 py-4 text-xs text-slate-500">در حال دریافت صندوق‌ها…</p>}{error && <p className="px-3 py-4 text-xs text-rose-300">{error}</p>}{!!funds.length && !matches.length && <p className="px-3 py-4 text-xs text-slate-500">صندوقی پیدا نشد.</p>}{matches.map((fund) => <button key={fund.fundKey || fund.id} type="button" onMouseDown={(event) => event.preventDefault()} onClick={() => chooseFund(fund)} className="flex w-full items-center justify-between rounded-xl px-3 py-3 text-right hover:bg-white/[0.06]"><span className="min-w-0"><b className="block truncate text-xs text-white">{fund.symbol || fund.name}</b><small className="mt-1 block truncate text-[0.62rem] text-slate-500">{fund.name}</small></span><span className="mr-3 shrink-0 text-xs text-cyan-200">بازده سالانه {pct(fund.oneYearReturn)}</span></button>)}</div>}</div>}
         <div className="mt-6"><span className="mb-2 block text-xs text-slate-300">نحوه محاسبه</span><div className="grid grid-cols-2 gap-2"><button type="button" onClick={() => setMethod('compound')} className={`rounded-xl border p-3 text-right transition ${method === 'compound' ? 'border-emerald-300/35 bg-emerald-300/[0.08]' : 'border-white/[0.08] hover:border-white/20'}`}><b className={method === 'compound' ? 'text-emerald-200' : 'text-slate-200'}>{method === 'compound' && <Check size={14} className="ml-1 inline" />}مرکب</b><small className="mt-1 block text-[0.62rem] leading-5 text-slate-500">سود دوباره سرمایه‌گذاری می‌شود</small></button><button type="button" onClick={() => setMethod('bank')} className={`rounded-xl border p-3 text-right transition ${method === 'bank' ? 'border-cyan-300/35 bg-cyan-300/[0.07]' : 'border-white/[0.08] hover:border-white/20'}`}><b className={method === 'bank' ? 'text-cyan-200' : 'text-slate-200'}>{method === 'bank' && <Check size={14} className="ml-1 inline" />}ساده / بانکی</b><small className="mt-1 block text-[0.62rem] leading-5 text-slate-500">بدون محاسبه سود روی سود</small></button></div></div>
       </div>
-      <div className="border-t border-white/[0.08] bg-[radial-gradient(circle_at_50%_0%,rgba(16,185,129,.10),transparent_45%)] p-4 sm:p-7 lg:border-t-0"><div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-300/10 text-emerald-200"><TrendingUp size={21} /></span><div><p className="text-xs text-slate-400">نتیجه محاسبه</p><h2 className="mt-1 text-xl" style={{ fontWeight: 950 }}>{rateSource === 'fund' ? (selectedFund ? selectedFund.symbol || selectedFund.name : 'صندوق را انتخاب کنید') : `با نرخ سالانه ${faNum(effectiveRate)}٪`}</h2></div></div>{result ? <><div className="mt-6 rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.07] p-5"><p className="text-xs text-emerald-100/70">سود شما پس از {faNum(numeric(months))} ماه</p><p className="mt-2 text-2xl text-emerald-300 sm:text-3xl" style={{ fontWeight: 950 }}>{money(result.profit)}</p><p className="mt-3 text-xs leading-6 text-slate-300">یعنی سرمایه {amountCaption(amount)} شما به حدود <b className="text-white">{money(result.finalValue)}</b> می‌رسد.</p></div><div className="mt-3 grid grid-cols-2 gap-3"><ResultCard label="بازده دوره" value={pct(result.periodReturn)} /><ResultCard label="نرخ سالانه مبنا" value={pct(result.annualRate)} /></div><div className="mt-4 rounded-xl border border-white/[0.07] bg-black/15 p-3 text-[0.68rem] leading-6 text-slate-400">محاسبه با روش <b className="text-slate-200">{method === 'compound' ? 'مرکب؛ با سرمایه‌گذاری مجدد سود' : 'ساده؛ بدون سود روی سود'}</b>{rateSource === 'fund' && dataDate ? ` و بازده ثبت‌شده در ${toJalali(dataDate)}` : ''} انجام شده است.</div></> : <div className="mt-6 grid min-h-64 place-items-center rounded-2xl border border-dashed border-cyan-300/15 bg-black/15 px-6 text-center"><div><Search size={25} className="mx-auto text-cyan-200/70" /><p className="mt-3 text-sm text-slate-300">نام صندوق را در کادر سمت راست جست‌وجو و از فهرست انتخاب کنید.</p><button type="button" onClick={() => setRateSource('manual')} className="mt-4 rounded-xl bg-cyan-300 px-4 py-2.5 text-xs text-[#061019]" style={{ fontWeight: 900 }}>یا با نرخ دلخواه حساب کنید</button></div></div>}<p className="mt-4 text-[0.65rem] leading-5 text-slate-500">این عدد برآورد است. بازده گذشته صندوق یا نرخ واردشده، تضمینی برای سود آینده نیست.</p></div>
+      <div className="border-t border-white/[0.08] bg-[radial-gradient(circle_at_50%_0%,rgba(16,185,129,.10),transparent_45%)] p-4 sm:p-7 lg:border-t-0"><div className="flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-2xl bg-emerald-300/10 text-emerald-200"><TrendingUp size={21} /></span><div><p className="text-xs text-slate-400">نتیجه محاسبه</p><h2 className="mt-1 text-xl" style={{ fontWeight: 950 }}>{rateSource === 'fund' ? (selectedFund ? selectedFund.symbol || selectedFund.name : 'صندوق را انتخاب کنید') : `با نرخ سالانه ${faNum(effectiveRate)}٪`}</h2></div></div>{resultError ? <p role="alert" className="mt-6 text-sm text-rose-300">{resultError}</p> : result ? <><div className="mt-6 rounded-2xl border border-emerald-300/20 bg-emerald-300/[0.07] p-5"><p className="text-xs text-emerald-100/70">سود شما پس از {faNum(numeric(months))} ماه</p><p className="mt-2 text-2xl text-emerald-300 sm:text-3xl" style={{ fontWeight: 950 }}>{money(result.profit)}</p><p className="mt-3 text-xs leading-6 text-slate-300">یعنی سرمایه {amountCaption(amount)} شما به حدود <b className="text-white">{money(result.finalValue)}</b> می‌رسد.</p></div><div className="mt-3 grid grid-cols-2 gap-3"><ResultCard label="بازده دوره" value={pct(result.periodReturn)} /><ResultCard label="نرخ سالانه مبنا" value={pct(result.annualRate)} /></div><div className="mt-4 rounded-xl border border-white/[0.07] bg-black/15 p-3 text-[0.68rem] leading-6 text-slate-400">محاسبه با روش <b className="text-slate-200">{method === 'compound' ? 'مرکب؛ با سرمایه‌گذاری مجدد سود' : 'ساده؛ بدون سود روی سود'}</b>{rateSource === 'fund' && dataDate ? ` و بازده ثبت‌شده در ${toJalali(dataDate)}` : ''} انجام شده است.</div></> : <div className="mt-6 grid min-h-64 place-items-center rounded-2xl border border-dashed border-cyan-300/15 bg-black/15 px-6 text-center"><div><Search size={25} className="mx-auto text-cyan-200/70" /><p className="mt-3 text-sm text-slate-300">نام صندوق را در کادر سمت راست جست‌وجو و از فهرست انتخاب کنید.</p><button type="button" onClick={() => setRateSource('manual')} className="mt-4 rounded-xl bg-cyan-300 px-4 py-2.5 text-xs text-[#061019]" style={{ fontWeight: 900 }}>یا با نرخ دلخواه حساب کنید</button></div></div>}<p className="mt-4 text-[0.65rem] leading-5 text-slate-500">این عدد برآورد است. بازده گذشته صندوق یا نرخ واردشده، تضمینی برای سود آینده نیست.</p></div>
     </section>
     <section className="mt-8 grid gap-4 lg:grid-cols-2"><article className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5"><h2 className="text-lg" style={{ fontWeight: 950 }}>سود مرکب یعنی چه؟</h2><p className="mt-3 text-sm leading-7 text-slate-300">در روش مرکب، سود به سرمایه اضافه می‌شود و دوره بعد خودش هم سود می‌سازد. برای نگهداری بلندمدت صندوق، این روش معمولاً تصویر مناسب‌تری می‌دهد.</p></article><article className="rounded-2xl border border-white/[0.08] bg-white/[0.03] p-5"><h2 className="text-lg" style={{ fontWeight: 950 }}>سود ساده یا بانکی چیست؟</h2><p className="mt-3 text-sm leading-7 text-slate-300">در روش ساده، نرخ سالانه فقط متناسب با تعداد ماه‌ها محاسبه می‌شود؛ یعنی روی سود قبلی سود تازه‌ای در نظر گرفته نمی‌شود.</p></article></section>
     <section className="mt-6 rounded-2xl border border-cyan-300/15 bg-cyan-300/[0.045] p-5"><p className="text-sm text-slate-300">هنوز صندوق مناسب را انتخاب نکرده‌اید؟</p><div className="mt-3 flex flex-wrap gap-3"><Link to="/funds/fixed-income" className="rounded-xl bg-cyan-300 px-4 py-3 text-xs text-[#061019]" style={{ fontWeight: 900 }}>مقایسه صندوق‌های درآمد ثابت</Link><Link to="/compare" className="rounded-xl border border-white/10 px-4 py-3 text-xs text-white" style={{ fontWeight: 850 }}>مقایسه مستقیم صندوق‌ها</Link></div></section>

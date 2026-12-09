@@ -7,32 +7,7 @@ import { fetchTsetmcLiveBatch } from '../lib/tsetmcBatch'
 import { detailedFundGroup } from '../lib/fundGroups'
 import { isFundMarketOpen } from '../lib/marketHours'
 
-function readFundLive(fund, payload) {
-  const c = payload?.clientType || null
-  const p = payload?.closingPriceInfo || null
-  if (!c && !p) return null
-
-  const pClose = Number(p?.pClosing) || Number(p?.pDrCotVal) || Number(fund.navRet) || Number(fund.cancelNav) || 0
-  const pLast  = Number(p?.pDrCotVal) || 0
-  const pYest  = Number(p?.priceYesterday) || 0
-  const netVol = c ? (Number(c.buy_I_Volume) || 0) - (Number(c.sell_I_Volume) || 0) : null
-  const volume = Number(p?.qTotTran5J) || 0
-  const tradeValueRial = Number(p?.qTotCap) || (volume * pClose)
-  const count = (value) => c && value !== null && value !== undefined && value !== '' && Number.isFinite(Number(value))
-    ? Number(value)
-    : null
-
-  return {
-    netFlow:      Number.isFinite(netVol) ? (netVol === 0 ? 0 : pClose > 0 ? (netVol * pClose) / 1e10 : null) : null, // ورود پول (میلیارد تومان)
-    tradeValue:   p ? tradeValueRial / 1e10 : null,           // ارزش معاملات (میلیارد تومان)
-    changeLast:   pYest > 0 ? ((pLast  - pYest) / pYest) * 100 : null, // درصد آخرین
-    changeClose:  pYest > 0 ? ((pClose - pYest) / pYest) * 100 : null, // درصد پایانی
-    individualBuyers: count(c?.buy_CountI),
-    individualSellers: count(c?.sell_CountI),
-    legalBuyers: count(c?.buy_CountN),
-    legalSellers: count(c?.sell_CountN),
-  }
-}
+import { readFundLive } from '../lib/liveFlowMetrics'
 
 function fundInstrumentCodes(fund) {
   return [...new Set([
@@ -68,7 +43,7 @@ function consolidateFundBoards(funds) {
 
 function mergeFundLive(fund, batch) {
   const entries = fundInstrumentCodes(fund)
-    .map((insCode) => ({ insCode, live: readFundLive(fund, batch[insCode]) }))
+    .map((insCode) => ({ insCode, live: readFundLive(batch[insCode]) }))
     .filter((item) => item.live)
   if (!entries.length) return null
 
@@ -80,6 +55,7 @@ function mergeFundLive(fund, batch) {
   return {
     netFlow: sum('netFlow'),
     tradeValue: sum('tradeValue'),
+    sessionDate: primary.sessionDate,
     changeLast: primary.changeLast,
     changeClose: primary.changeClose,
     individualBuyers: sum('individualBuyers'),
@@ -99,7 +75,7 @@ const TYPE_LABELS = {
 function CategoryFlowChart({ categories, summary, formatNumber }) {
   if (!categories.length) return null
   const maxValue = Math.max(...categories.flatMap((item) => [item.inflow, item.outflow]), 1)
-  const barHeight = (value) => value > 0 ? `${Math.max(18, (value / maxValue) * 100)}%` : '0%'
+  const barHeight = (value) => value > 0 ? `${(value / maxValue) * 100}%` : '0%'
   const netTone = summary.net > 0 ? '#00FF9D' : summary.net < 0 ? '#FF5B7F' : '#94A3B8'
 
   return (
@@ -224,7 +200,7 @@ export default function LiveFlow({ chartOnly = false }) {
   const [totalCount, setTotalCount] = useState(0)
   const [ts, setTs] = useState(null)
   const [refreshing, setRefreshing] = useState(false)
-  const [now, setNow] = useState(new Date())
+  const [refreshFailed, setRefreshFailed] = useState(false)
   const [sortKey, setSortKey] = useState('netFlow')
   const [sortDir, setSortDir] = useState('desc')
   const [typeFilter, setTypeFilter] = useState(0)
@@ -232,12 +208,6 @@ export default function LiveFlow({ chartOnly = false }) {
   const fundsRef = useRef([])
   const liveRef = useRef({})
   const liveInFlight = useRef(false)
-
-  useEffect(() => {
-    if (chartOnly) return
-    const t = setInterval(() => setNow(new Date()), 1000)
-    return () => clearInterval(t)
-  }, [chartOnly])
 
   const buildRows = () =>
     fundsRef.current.map((f) => ({
@@ -256,26 +226,16 @@ export default function LiveFlow({ chartOnly = false }) {
       const instrumentCodes = [...new Set(funds.flatMap(fundInstrumentCodes))]
       const batch = await fetchTsetmcLiveBatch(instrumentCodes)
       for (const fund of funds) results[fund.insCode] = mergeFundLive(fund, batch)
-      setLoadedCount(instrumentCodes.length)
-      const nextLive = { ...liveRef.current }
-      for (const fund of funds) {
-        const previous = liveRef.current[fund.insCode] ?? {}
-        const next = results[fund.insCode]
-        if (!next) continue
-        nextLive[fund.insCode] = {
-          netFlow: Number.isFinite(next.netFlow) ? next.netFlow : previous.netFlow,
-          tradeValue: Number.isFinite(next.tradeValue) ? next.tradeValue : previous.tradeValue,
-          changeLast: Number.isFinite(next.changeLast) ? next.changeLast : previous.changeLast,
-          changeClose: Number.isFinite(next.changeClose) ? next.changeClose : previous.changeClose,
-          individualBuyers: Number.isFinite(next.individualBuyers) ? next.individualBuyers : previous.individualBuyers,
-          individualSellers: Number.isFinite(next.individualSellers) ? next.individualSellers : previous.individualSellers,
-          legalBuyers: Number.isFinite(next.legalBuyers) ? next.legalBuyers : previous.legalBuyers,
-          legalSellers: Number.isFinite(next.legalSellers) ? next.legalSellers : previous.legalSellers,
-        }
-      }
-      liveRef.current = nextLive
+      const returned = instrumentCodes.filter((code) => batch[code]?.clientType || batch[code]?.closingPriceInfo).length
+      if (!returned) throw new Error('market data unavailable')
+      setLoadedCount(returned)
+      liveRef.current = results
       setRows(buildRows())
       setTs(new Date())
+      setRefreshFailed(false)
+    } catch (error) {
+      setRefreshFailed(true)
+      if (!Object.keys(liveRef.current).length) throw error
     } finally {
       liveInFlight.current = false
       setRefreshing(false)
@@ -358,7 +318,7 @@ export default function LiveFlow({ chartOnly = false }) {
   const flowSummary = useMemo(() => {
     const base = rows.filter(matchesTypeFilter)
     return base.reduce((acc, fund) => {
-      const value = Number(fund.netFlow)
+      const value = fund.netFlow
       if (!Number.isFinite(value)) return acc
       if (value > 0) acc.inflow += value
       if (value < 0) acc.outflow += Math.abs(value)
@@ -370,7 +330,7 @@ export default function LiveFlow({ chartOnly = false }) {
   const categoryFlows = useMemo(() => {
     const grouped = new Map()
     rows.forEach((fund) => {
-      const value = Number(fund.netFlow)
+      const value = fund.netFlow
       if (!Number.isFinite(value)) return
       const type = Number(fund.type) || fund.type || 'other'
       if (!grouped.has(type)) grouped.set(type, {
@@ -484,7 +444,7 @@ export default function LiveFlow({ chartOnly = false }) {
               </p>
             </div>
             <div className="flex items-center gap-3 text-xs" style={{ color: '#475569' }}>
-              <span className="tabular-nums">{now.toLocaleTimeString('fa-IR', { hour: '2-digit', minute: '2-digit', second: '2-digit' })}</span>
+              <span className="tabular-nums">{ts ? `دریافت: ${ts.toLocaleTimeString('fa-IR', { timeZone: 'Asia/Tehran' })}` : 'زمان دریافت نامشخص'}</span>
             </div>
           </div>
         </motion.div>
@@ -699,7 +659,7 @@ export default function LiveFlow({ chartOnly = false }) {
 
         {ts && phase === 'done' && (
           <p className="text-center text-xs mt-4 font-dana" style={{ color: '#1E293B', fontWeight: 600 }}>
-            آخرین آپدیت {ts.toLocaleTimeString('fa-IR')} · منبع: TSETMC
+            آخرین دریافت {ts.toLocaleTimeString('fa-IR', { timeZone: 'Asia/Tehran' })} · منبع: TSETMC · {fa(loadedCount, 0)} از {fa(totalCount, 0)} تابلو {refreshFailed ? '· به‌روزرسانی ناموفق؛ آخرین پاسخ نمایش داده می‌شود' : ''}
           </p>
         )}
       </div>

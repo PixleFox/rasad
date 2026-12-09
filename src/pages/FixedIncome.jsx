@@ -5,6 +5,7 @@ import FundsPageLayout from '../components/FundsPageLayout'
 import FundsTable from '../components/FundsTable'
 import { fixedIncomeColumnParts } from '../components/fundColumns'
 import { useRangeFunds } from '../hooks/useRangeFunds'
+import { ASAMID_LIQUIDATED_ON, ASAMID_REG_NO, NAKHL_REG_NO } from '../lib/fixedIncomeAuditFacts'
 import { splitFixedIncome, enrichFunds, fetchEtfDividendEvent, computeBoardQualityScore, faNum, daysBetween, toMonthlyScheduleLabel, fundIdentityKey, todayISO } from '../lib/fipiran'
 import { currentAnnouncement } from '../lib/bankFixedIncome'
 import bundledDeclaredRateAudit from '../data/verifiedFixedIncomeDeclaredRates.json'
@@ -269,7 +270,7 @@ export default function FixedIncome() {
     () => funds.filter((fund) => fund.type === 4 && fund.isETF && fund.insCode),
     [funds]
   )
-  const dividendEtfs = useMemo(() => fixedIncomeEtfs.filter((fund) => fund.dividendDays > 0), [fixedIncomeEtfs])
+  const dividendEtfs = useMemo(() => fixedIncomeEtfs.filter((fund) => fund.dividendDays > 0 || String(fund.regNo) === NAKHL_REG_NO), [fixedIncomeEtfs])
 
   useEffect(() => {
     if (!fixedIncomeEtfs.length) {
@@ -321,7 +322,10 @@ export default function FixedIncome() {
   }, [dividendEtfs, endISO])
 
   const groups = useMemo(() => {
-    const split = splitFixedIncome(funds)
+    const activeAtEnd = funds
+      .filter((fund) => String(fund.regNo) !== ASAMID_REG_NO || endISO < ASAMID_LIQUIDATED_ON)
+      .map((fund) => String(fund.regNo) === NAKHL_REG_NO ? { ...fund, dividendDays: 1 } : fund)
+    const split = splitFixedIncome(activeAtEnd)
     const auditDay = todayISO()
     const addDeclaredAndYtm = (rows, checkFreshness = false) => enrichFunds(rows, endDate || endISO).map((fund) => {
       const regNo = String(fund.regNo ?? '')

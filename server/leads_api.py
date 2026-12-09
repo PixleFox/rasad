@@ -574,8 +574,8 @@ class Handler(BaseHTTPRequestHandler):
                 schedule_fetch(code)
             if data.get('view') == 'flow':
                 fields = {
-                    'clientType': ('buy_I_Volume', 'sell_I_Volume', 'buy_CountI', 'sell_CountI', 'buy_CountN', 'sell_CountN'),
-                    'closingPriceInfo': ('pClosing', 'pDrCotVal', 'priceYesterday', 'qTotTran5J', 'qTotCap'),
+                    'clientType': ('dEven', 'buy_I_Volume', 'sell_I_Volume', 'buy_CountI', 'sell_CountI', 'buy_CountN', 'sell_CountN'),
+                    'closingPriceInfo': ('dEven', 'pClosing', 'pDrCotVal', 'priceYesterday', 'qTotTran5J', 'qTotCap'),
                 }
                 items = {code: {
                     key: {field: row[key][field] for field in allowed if field in row[key]}

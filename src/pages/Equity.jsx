@@ -50,13 +50,13 @@ export default function Equity() {
   const rows = tab === 'all' ? [...marketEtfRows, ...issuanceRows] : tab === 'etf' ? marketEtfRows : issuanceRows
   const alphaColumn = useMemo(() => ({
     key: 'alpha',
-    label: 'آلفا',
-    headerHelp: 'تفاوت بازدهی صندوق با بازدهی شاخص کل در همین بازه؛ آلفای مثبت یعنی عملکرد بهتر از شاخص.',
+    label: 'اختلاف با شاخص کل',
+    headerHelp: 'تفاوت بازدهی صندوق با بازدهی شاخص کل در همین بازه؛ مقدار مثبت یعنی عملکرد بهتر از شاخص. این معیار آلفای تعدیل‌شده با ریسک نیست.',
     sortVal: (fund) => Number.isFinite(fund.rangeReturn) && Number.isFinite(indexReturn) ? fund.rangeReturn - indexReturn : null,
     exportValue: (fund) => Number.isFinite(fund.rangeReturn) && Number.isFinite(indexReturn) ? fund.rangeReturn - indexReturn : null,
     render: (fund) => {
       if (indexLoading) return <span className="animate-pulse text-xs text-text-muted/50">...</span>
-      if (!Number.isFinite(fund.rangeReturn) || !Number.isFinite(indexReturn)) return <span className="text-xs text-text-muted/40">—</span>
+      if (!Number.isFinite(fund.rangeReturn) || !Number.isFinite(indexReturn)) return <span className="text-xs text-text-muted">داده کافی نیست</span>
       const alpha = fund.rangeReturn - indexReturn
       return <span className="whitespace-nowrap text-sm tabular-nums" style={{ color: alpha >= 0 ? '#00FF9D' : '#FF3B6B', fontWeight: 900 }}>{alpha >= 0 ? '+' : '−'}{faNum(Math.abs(alpha).toFixed(2))}٪</span>
     },

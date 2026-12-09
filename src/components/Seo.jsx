@@ -140,7 +140,8 @@ export default function Seo() {
       : marketingFundPage
       ? { title: 'داشبورد بازاریابی صندوق سرمایه‌گذاری | رصد', description: 'تحلیل مدیریتی جذب و خروج پول، رفتار حقیقی و حقوقی، نقدشوندگی، بازارگردانی و جایگاه رقابتی صندوق سرمایه‌گذاری.' }
       : pages[normalizedPath] || DEFAULT
-    const canonicalPath = riskPage ? riskSeoPage.canonicalPath : page.canonicalPath || normalizedPath
+    const categoryCanonical = /^\/funds\/[^/]+$/.test(normalizedPath) ? `${normalizedPath}/` : null
+    const canonicalPath = riskPage ? riskSeoPage.canonicalPath : page.canonicalPath || categoryCanonical || normalizedPath
     const canonicalUrl = `https://ra100.ir${canonicalPath}`
     const noindex = normalizedPath.startsWith('/admin/') || normalizedPath === '/triggers' || normalizedPath === '/marketing/b2b'
     removeStaticJsonLdTypes(new Set([

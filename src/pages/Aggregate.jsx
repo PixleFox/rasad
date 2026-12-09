@@ -185,6 +185,7 @@ export default function Aggregate() {
 
   useEffect(() => {
     let cancelled = false
+    setFlowHistory(null)
     setFlowHistoryLoading(true)
     fetch(`/api/funds/category-flow-history?start=${encodeURIComponent(startISO)}&end=${encodeURIComponent(endISO)}`, { cache: 'no-store' })
       .then((response) => {
@@ -197,26 +198,8 @@ export default function Aggregate() {
     return () => { cancelled = true }
   }, [startISO, endISO])
 
-  // Category cash flow must be the sum of daily subscription/redemption facts.
-  // A single endpoint delta valued at the end NAV is only an approximation and
-  // diverges from the daily total whenever NAV changes during the range.
-  const agg = useMemo(() => {
-    if (!rangeAgg) return null
-    const totals = new Map((flowHistory?.categories || []).map((item) => [item.label, item.total]))
-    if (!totals.size) return rangeAgg
-    const rows = rangeAgg.rows.map((row) => ({
-      ...row,
-      netFlow: Number.isFinite(totals.get(row.label)) ? totals.get(row.label) : null,
-    }))
-    return {
-      ...rangeAgg,
-      rows,
-      total: {
-        ...rangeAgg.total,
-        netFlow: rows.reduce((sum, row) => sum + (Number.isFinite(row.netFlow) ? row.netFlow : 0), 0),
-      },
-    }
-  }, [rangeAgg, flowHistory])
+  // Keep the summary and PDF on the same fund-level estimates.
+  const agg = rangeAgg
 
   // Summary derived values
   const summary = useMemo(() => {
@@ -306,7 +289,7 @@ export default function Aggregate() {
                 </span>
               ) : (
                 <>
-                  میانگین بازدهی و خالص جریان نقدی هر دسته از صندوق‌ها
+                  میانگین بازدهی و برآورد خالص جریان پول از ابتدا و انتهای بازه
                   {startDate && endDate && (
                     <span className="text-text-muted/70">
                       {' '}— از {toJalali(startDate)} تا {toJalali(endDate)}
@@ -361,6 +344,7 @@ export default function Aggregate() {
           </motion.div>
         )}
 
+        {!!flowHistory?.points?.length && <p className="mb-3 text-xs text-text-muted">پوشش نمودار روزانه: {faNum(flowHistory.points.length)} روز، از {toJalali(flowHistory.points[0].date)} تا {toJalali(flowHistory.points.at(-1).date)}. این نمودار منبع جداگانه‌ای دارد.</p>}
         <CategoryFlowCharts data={flowHistory} loading={flowHistoryLoading} />
 
         {/* Aggregate table */}
@@ -659,7 +643,7 @@ function CategoryFlowTotals({ categories, loading }) {
       {categories.map((category) => {
         const value = category.total == null ? null : Number(category.total)
         const valid = value != null && Number.isFinite(value)
-        const size = valid ? Math.max(1, Math.abs(value) / maxAbs * 50) : 0
+        const size = valid ? Math.abs(value) / maxAbs * 50 : 0
         return (
           <div key={category.key}>
             <div className="mb-1.5 flex items-center justify-between gap-3 text-xs">

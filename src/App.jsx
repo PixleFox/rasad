@@ -1,5 +1,5 @@
 import { BrowserRouter, Routes, Route, Outlet, useLocation } from 'react-router-dom'
-import { lazy, Suspense } from 'react'
+import { Component, lazy, Suspense } from 'react'
 import Navbar from './components/Navbar'
 import Footer from './components/Footer'
 import ScrollToTop from './components/ScrollToTop'
@@ -58,14 +58,28 @@ function PageLoader() {
   )
 }
 
+class RouteErrorBoundary extends Component {
+  state = { failed: false }
+  static getDerivedStateFromError() { return { failed: true } }
+  render() {
+    if (!this.state.failed) return this.props.children
+    return <main className="grid min-h-[65vh] place-content-center gap-4 px-4 text-center text-white">
+      <p role="alert">بارگذاری صفحه انجام نشد.</p>
+      <button type="button" className="rounded border border-neon-cyan/40 px-4 py-2" onClick={() => window.location.reload()}>بارگذاری دوباره</button>
+    </main>
+  }
+}
+
 function MainLayout() {
   const location = useLocation()
   return (
     <div className="min-h-screen min-w-0 overflow-x-clip bg-space pb-[calc(5rem+env(safe-area-inset-bottom))] font-dana xl:pb-0" dir="rtl">
       <Navbar />
-      <Suspense fallback={<PageLoader />}>
-        <Outlet key={location.pathname} />
-      </Suspense>
+      <RouteErrorBoundary key={location.pathname}>
+        <Suspense fallback={<PageLoader />}>
+          <Outlet />
+        </Suspense>
+      </RouteErrorBoundary>
       <Footer />
     </div>
   )

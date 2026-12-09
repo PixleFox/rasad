@@ -1,6 +1,6 @@
-import { useState, useMemo, useRef, useEffect, useCallback } from 'react'
+import { useState, useMemo, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useLightRangeFunds } from '../hooks/useLightRangeFunds'
 import { enrichFunds, FUND_TYPES, faNum, fmtSize, fmtPercent, fundIdentityKey, fundPagePath } from '../lib/fipiran'
 import { ScorePill, RiskMeter } from '../components/FundsTable'
@@ -190,6 +190,7 @@ function FundHeader({ fund, onRemove, isWinner }) {
       <button
         onClick={onRemove}
         className="absolute top-2 left-2 w-5 h-5 rounded-full bg-white/8 hover:bg-red-500/20 text-text-muted/60 hover:text-red-400 transition-colors flex items-center justify-center cursor-pointer"
+        aria-label={`حذف ${fund.symbol || fund.name}`}
         title="حذف"
       >
         <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
@@ -227,20 +228,23 @@ const SECTION_COLORS = {
 
 export default function Comparison() {
   const { funds, startDate, endDate, loading, error, startISO, endISO, setStartISO, setEndISO } = useLightRangeFunds()
-  const [selectedFunds, setSelectedFunds] = useState([])
-
-  const lockedType = selectedFunds[0]?.type ?? null
-
-  const handleAdd = useCallback((fund) => {
-    if (selectedFunds.length >= 5) return
-    if (lockedType && fund.type !== lockedType) return
-    if (selectedFunds.some(s => fundIdentityKey(s) === fundIdentityKey(fund))) return
-    setSelectedFunds(prev => [...prev, fund])
-  }, [selectedFunds, lockedType])
-
-  const handleRemove = useCallback((fundKey) => {
-    setSelectedFunds(prev => prev.filter(f => fundIdentityKey(f) !== fundKey))
-  }, [])
+  const [params, setParams] = useSearchParams()
+  const keys = [...new Set(params.getAll('fund'))].slice(0, 5)
+  const byKey = new Map(funds.map((fund) => [String(fundIdentityKey(fund)), fund]))
+  const candidates = keys.map((key) => byKey.get(key)).filter(Boolean)
+  const lockedType = candidates[0]?.type ?? null
+  const selectedFunds = candidates.filter((fund) => fund.type === lockedType)
+  const updateFunds = (next) => {
+    const updated = new URLSearchParams(params)
+    updated.delete('fund')
+    next.forEach((key) => updated.append('fund', key))
+    setParams(updated, { replace: true })
+  }
+  const handleAdd = (fund) => {
+    const key = String(fundIdentityKey(fund))
+    if (keys.length < 5 && !keys.includes(key) && (!lockedType || fund.type === lockedType)) updateFunds([...keys, key])
+  }
+  const handleRemove = (key) => updateFunds(keys.filter((item) => item !== String(key)))
 
   // Enrich selected funds against all peers of same type (so score is relative to all peers)
   const enrichedSelected = useMemo(() => {

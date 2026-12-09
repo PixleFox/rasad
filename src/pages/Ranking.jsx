@@ -308,7 +308,10 @@ const AUM_COLUMNS = [
     sortVal: (f) => f.value,
     render: (f) =>
       f.value != null
-        ? <span className="text-text-primary text-sm font-dana tabular-nums" style={{ fontWeight: 700 }}>{fmtSize(f.value)}</span>
+        ? <span className="block text-text-primary text-sm font-dana tabular-nums" style={{ fontWeight: 700 }}>{fmtSize(f.value)}
+          <small className="block text-text-muted">{f.fieldObservations?.aum?.date ? toJalali(f.fieldObservations.aum.date) : 'تاریخ دارایی نامشخص'}</small>
+          {f.fieldObservations?.units?.eligible === false && <small className="block text-amber-300">تعداد واحد: قدیمی یا ناموجود</small>}
+        </span>
         : <span className="text-text-muted/40 text-xs">—</span>,
   },
   {
@@ -365,7 +368,7 @@ export default function Ranking() {
       badge="رتبه‌بندی صندوق‌ها"
       accentColor={activeMode.color}
       title="رتبه‌بندی صندوق‌ها بر اساس"
-      highlight="بازدهی"
+      highlight={mode === 'return' ? 'بازدهی' : 'دارایی تحت مدیریت'}
       titleTail=""
       subtitle={mode === 'return' ? 'رتبه‌بندی بازدهی صندوق‌ها در بازه زمانی انتخابی؛ برای مقایسه دقیق‌تر، نوع صندوق و تاریخ داده را نیز بررسی کنید.' : activeMode.desc}
       loading={loading}
