@@ -30,6 +30,7 @@ from tsetmc_fund_store import (
     health as tsetmc_fund_health,
     observations_for_date as tsetmc_observations_for_date,
     overlay_tsetmc,
+    aum_day,
 )
 
 DB_PATH = os.getenv('RASAD_DB_PATH', '/var/lib/rasad/leads.db')
@@ -997,12 +998,25 @@ def _overlay_current_snapshot(payload, requested_day):
                     continue
                 # Identity/classification is owned by fund_master. Every other
                 # source field is a current observation and may safely refresh.
+                fixed_income = str(target.get('fundType')) == '4'
                 for key, value in source_item.items():
                     if key not in REGISTRY_FIELDS and not key.startswith('_'):
-                        target[key] = value
+                        if not (fixed_income and key in ('fundSize', 'netAsset')):
+                            target[key] = value
                 target['_rasadDataDate'] = latest_fipiran['date']
-                target['_rasadAumSource'] = 'fipiran-live-fallback'
-                target['_rasadAumDate'] = latest_fipiran['date']
+                if fixed_income:
+                    requested_day = requested.isoformat()
+                    incoming_day = aum_day(source_item.get('date'), requested_day)
+                    previous_day = aum_day(target.get('_rasadAumDate'), requested_day)
+                    incoming_aum = positive_number(source_item.get('fundSize')) or positive_number(source_item.get('netAsset'))
+                    previous_aum = positive_number(target.get('fundSize')) or positive_number(target.get('netAsset'))
+                    if incoming_aum and incoming_day and (not previous_aum or not previous_day or incoming_day >= previous_day):
+                        target['fundSize'] = target['netAsset'] = incoming_aum
+                        target['_rasadAumSource'] = 'fipiran-live-fallback'
+                        target['_rasadAumDate'] = incoming_day
+                else:
+                    target['_rasadAumSource'] = 'fipiran-live-fallback'
+                    target['_rasadAumDate'] = latest_fipiran['date']
                 target['_rasadNavSource'] = 'fipiran-live-fallback'
                 target['_rasadNavDate'] = latest_fipiran['date']
                 target['_rasadUnitsSource'] = 'fipiran-live-fallback'
@@ -1029,12 +1043,16 @@ def _overlay_current_snapshot(payload, requested_day):
             ('units', positive_number(item.get('investedUnits')), '_rasadUnitsSource', '_rasadUnitsDate'),
         ):
             observed = item.get(date_key)
+            age = (requested - date.fromisoformat(str(observed)[:10])).days if value and observed else None
+            eligible = age is not None
+            if field == 'aum' and str(item.get('fundType')) == '4':
+                eligible = age is not None and 0 <= age <= 14
             observations[field] = {
                 'source': item.get(source_key) if value else None,
                 'date': observed if value else None,
                 'maxAgeDays': 14,
-                'ageDays': (requested - date.fromisoformat(str(observed)[:10])).days if value and observed else None,
-                'eligible': bool(value and observed),
+                'ageDays': age,
+                'eligible': eligible,
             }
         item['_rasadFieldObservations'] = observations
 

@@ -32,7 +32,8 @@
         }, 2000);
       });
     </script>
-  </head>
+  <script>if(matchMedia('(min-width:1024px)').matches){window.__rasadDesktopFlowSnapshot=fetch('/data/home-desktop-flow.json',{cache:'no-store'}).then(function(r){if(!r.ok)throw Error('snapshot unavailable');return r.json()}).then(function(d){if(d.version!==1||!Array.isArray(d.categories)||!Number.isFinite(d.summary?.net)||!Number.isFinite(Date.parse(d.receivedAt)))throw Error('invalid snapshot');return d});window.__rasadDesktopFlowSnapshot.catch(function(){});}</script>
+</head>
   <body>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>

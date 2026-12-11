@@ -1,0 +1,90 @@
+{
+  "ins:11540236653207133": {
+    "registration": "12346",
+    "payout": {
+      "value": "payout",
+      "source": "https://andokhte.dariush.fund/api/v1/public/fundProfits/1"
+    },
+    "name": "اندوخته داریوش"
+  },
+  "ins:15494954332657697": {
+    "registration": "11767",
+    "payout": {
+      "value": "payout",
+      "source": "https://homayeagah.ir/api/v1/public/fundProfits/1"
+    },
+    "name": "همای"
+  },
+  "ins:31188566503248753": {
+    "registration": "12070",
+    "payout": {
+      "value": "payout",
+      "source": "https://nilidamavandfund.ir/api/v1/public/fundProfits/1"
+    },
+    "name": "نیلی"
+  },
+  "ins:31366347648583654": {
+    "registration": "10920",
+    "payout": {
+      "value": "payout",
+      "source": "https://t.me/s/eghtesadonline/278350"
+    },
+    "name": "ارمغان"
+  },
+  "ins:34718633636164421": {
+    "registration": "11513",
+    "payout": {
+      "value": "payout",
+      "source": "https://t.me/s/kamandfund/256"
+    },
+    "name": "کمند"
+  },
+  "ins:4769396408895066": {
+    "registration": "11996",
+    "payout": {
+      "value": "payout",
+      "source": "https://shokouhfund.ir/api/v1/public/fundProfits/1"
+    },
+    "name": "بلوط"
+  },
+  "ins:490987973229371": {
+    "registration": "12117",
+    "payout": {
+      "value": "payout",
+      "source": "https://akamvista.ir/api/v1/public/fundProfits/1"
+    },
+    "name": "آکام"
+  },
+  "reg:10929": {
+    "registration": "10929",
+    "payout": {
+      "value": "payout",
+      "source": "https://t.me/s/AminSamanFund?before=109"
+    },
+    "name": "امین سامان رشد"
+  },
+  "reg:11394": {
+    "registration": "11394",
+    "payout": {
+      "value": "payout",
+      "source": "https://padashfixedincome.com/api/v1/public/fundProfits/1"
+    },
+    "name": "پاداش سرمایه بهگزین"
+  },
+  "reg:11421": {
+    "registration": "11421",
+    "payout": {
+      "value": "payout",
+      "source": "https://golbargfund.ir/api/v1/public/fundProfits/1"
+    },
+    "name": "ارزش آفرین گلبرگ"
+  },
+  "reg:12193": {
+    "registration": "12193",
+    "payout": {
+      "value": "payout",
+      "source": "https://t.me/abanfinancialgroup/1005"
+    },
+    "name": "روند پایدار آبان"
+  }
+}

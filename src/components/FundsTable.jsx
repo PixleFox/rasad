@@ -1,3 +1,4 @@
+import { sortNumericRows } from '../lib/fundTableSort.mjs'
 import { useEffect, useMemo, useState } from 'react'
 import { Download, FileImage, Search, ChevronDown, ChevronUp, Columns3, Eye, EyeOff, GripVertical, RotateCcw, X } from 'lucide-react'
 import { useLocation, useSearchParams } from 'react-router-dom'
@@ -46,6 +47,7 @@ export default function FundsTable({
   defaultSortKey,
   defaultSortDir = 'desc',
   minWidth = 760,
+  containTable = false,
   loading,
   error,
   onRetry,
@@ -82,7 +84,7 @@ export default function FundsTable({
       const r = row[rankField]
       return r >= 1 && r <= 3 ? MEDAL[r - 1] : null
     }
-    return medalSortKeys.includes(sortKey) && sortDir === 'desc' ? MEDAL[i] : null
+    return medalSortKeys.includes(activeSortKey) && activeSortDir === 'desc' ? MEDAL[i] : null
   }
   const getRankNum = (row, i) => (rankField != null ? row[rankField] : i + 1)
   // subtle row tint for top-3 when rankField is active
@@ -256,11 +258,16 @@ export default function FundsTable({
     })
   }, [rows, visibleColumns, query, searchable])
 
+  const activeSortKey = containTable && sortKey && !visibleColumns.some((c)=>c.key===sortKey&&c.sortVal)
+    ? (visibleColumns.find((c)=>c.key===defaultSortKey&&c.sortVal)?.key ?? visibleColumns.find((c)=>c.sortVal)?.key ?? null)
+    : sortKey
+  const activeSortDir = activeSortKey!==sortKey ? defaultSortDir : sortDir
   const sorted = useMemo(() => {
-    if (!sortKey) return filteredRows
-    const col = visibleColumns.find((c) => c.key === sortKey)
+    if (!activeSortKey) return filteredRows
+    const col = visibleColumns.find((c) => c.key === activeSortKey)
     if (!col?.sortVal) return filteredRows
-    const dir = sortDir === 'asc' ? 1 : -1
+    if (containTable) return sortNumericRows(filteredRows, col.sortVal, activeSortDir)
+    const dir = activeSortDir === 'asc' ? 1 : -1
     return [...filteredRows].sort((a, b) => {
       const va = col.sortVal(a)
       const vb = col.sortVal(b)
@@ -268,11 +275,14 @@ export default function FundsTable({
       if (vb == null) return -1
       return (va - vb) * dir
     })
-  }, [filteredRows, sortKey, sortDir, visibleColumns])
+  }, [filteredRows, activeSortKey, activeSortDir, visibleColumns, containTable])
 
   const toggleSort = (col) => {
     if (!col.sortVal) return
-    if (sortKey === col.key) setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
+    if (containTable) {
+      setSortKey(col.key)
+      setSortDir(activeSortKey === col.key && activeSortDir === 'desc' ? 'asc' : 'desc')
+    } else if (sortKey === col.key) setSortDir((d) => (d === 'desc' ? 'asc' : 'desc'))
     else {
       setSortKey(col.key)
       setSortDir('desc')
@@ -355,7 +365,20 @@ export default function FundsTable({
   )
 
   return (
-    <div className="overflow-visible rounded-lg border border-neon-cyan/10 bg-surface/40 backdrop-blur-sm">
+    <div className="overflow-visible rounded-lg border border-neon-cyan/10 bg-surface/40 backdrop-blur-sm" data-fund-table-fit={containTable ? '' : undefined}>
+      {containTable && <style>{`
+        [data-fund-table-fit] table {table-layout:fixed;width:100%;max-width:100%}
+        [data-fund-table-fit] table :is(th,td) {width:auto;min-width:0;white-space:normal;overflow-wrap:anywhere}
+        [data-fund-table-fit] table :is(th,td) :is(div,span,a,button) {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+        [data-fund-table-fit] table th button {gap:2px}
+        [data-fund-table-fit] table th button svg {width:11px;height:11px;max-width:100%;flex-shrink:1}
+        [data-fund-table-fit] article :is(dt,dd),[data-fund-table-fit] article .mobile-card-value :is(div,span,a) {min-width:0;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+        @media (min-width:768px) and (max-width:1150px) {
+          [data-fund-table-fit] table :is(th,td) {padding-left:3px;padding-right:3px}
+          [data-fund-table-fit] table th {font-size:11px}
+          [data-fund-table-fit] table td:not([data-fund-col="name"]) :is(span,a) {font-size:12px}
+        }
+      `}</style>}
       <PhoneCaptureModal
         open={phoneModalOpen}
         busy={false}
@@ -527,11 +550,11 @@ export default function FundsTable({
       {exportError && <p role="alert" className="p-3 text-sm text-rose-300">{exportError}</p>}
       <div className="md:hidden">
         {visibleColumns.some((col) => col.sortVal) && !loading && <div className="flex flex-wrap gap-2 p-3">
-          <select aria-label="مرتب‌سازی بر اساس" value={sortKey || ''} className="rounded border border-white/15 bg-surface p-2 text-sm text-white" onChange={(event) => setSortKey(event.target.value || null)}>
+          <select aria-label="مرتب‌سازی بر اساس" value={activeSortKey || ''} className="rounded border border-white/15 bg-surface p-2 text-sm text-white" onChange={(event) => { setSortKey(event.target.value || null); if (containTable) setSortDir(defaultSortDir) }}>
             <option value="">ترتیب پیش‌فرض</option>
             {visibleColumns.filter((col) => col.sortVal).map((col) => <option key={col.key} value={col.key}>{col.label}</option>)}
           </select>
-          {sortKey && <button type="button" className="rounded border border-white/15 px-3 text-xs" onClick={() => setSortDir((dir) => dir === 'asc' ? 'desc' : 'asc')}>{sortDir === 'asc' ? 'صعودی' : 'نزولی'}</button>}
+          {activeSortKey && <button type="button" className="rounded border border-white/15 px-3 text-xs" onClick={() => { setSortKey(activeSortKey); setSortDir(activeSortDir === 'asc' ? 'desc' : 'asc') }}>{activeSortDir === 'asc' ? 'صعودی' : 'نزولی'}</button>}
         </div>}
         {loading ? (
           <div className="space-y-2 p-2">
@@ -604,8 +627,13 @@ export default function FundsTable({
           </div>
         )}
       </div>
-      <div className="hidden overflow-visible md:block">
+      <div className="hidden md:block" style={containTable ? {minWidth:0,maxWidth:'100%'} : undefined}>
         <table className="w-full table-auto border-collapse">
+          {containTable && <colgroup>{visibleColumns.map((col) => {
+            const hasName = visibleColumns.length > 2 && visibleColumns.some((c)=>c.key==='name')
+            const width = visibleColumns.length > 2 && col.key==='__rank' ? '4%' : hasName && col.key==='name' ? '25%' : undefined
+            return <col key={col.key} style={width ? {width} : undefined} />
+          })}</colgroup>}
           <thead>
             <tr
               className="text-xs font-dana text-text-muted"
@@ -615,7 +643,7 @@ export default function FundsTable({
                 <th
                   key={col.key}
                   scope="col"
-                  aria-sort={col.sortVal && sortKey === col.key ? (sortDir === 'asc' ? 'ascending' : 'descending') : undefined}
+                  aria-sort={col.sortVal && activeSortKey === col.key ? (activeSortDir === 'asc' ? 'ascending' : 'descending') : undefined}
                   className={`px-2 py-3.5 font-normal ${col.key === 'name' ? 'w-px whitespace-nowrap' : 'whitespace-normal leading-5'} ${
                     col.align === 'start' ? 'text-right' : 'text-center'
                   } ${col.sortVal ? 'cursor-pointer hover:text-neon-cyan transition-colors select-none' : ''} ${
@@ -623,12 +651,17 @@ export default function FundsTable({
                   }`}
                   style={{ fontWeight: 600 }}
                 >
-                  <span className="inline-flex items-center gap-1">
+                  {containTable && col.sortVal ? <button type="button"
+                    aria-label={`مرتب‌سازی بر اساس ${col.label}`} onClick={() => toggleSort(col)}
+                    className="inline-flex w-full items-center justify-center gap-1 text-inherit focus-visible:outline">
+                      <ColumnHeaderLabel column={col} />
+                      <span className="rounded px-1 text-neon-cyan">{activeSortKey === col.key && activeSortDir === 'asc' ? <ChevronUp size={13} aria-hidden="true" /> : <ChevronDown size={13} aria-hidden="true" />}</span>
+                  </button> : <span className="inline-flex items-center gap-1">
                     <ColumnHeaderLabel column={col} />
                     {col.sortVal && <button type="button" aria-label={`مرتب‌سازی بر اساس ${col.label}`} onClick={() => toggleSort(col)} className="rounded px-1 text-neon-cyan focus-visible:outline">
                       {sortKey === col.key && sortDir === 'asc' ? <ChevronUp size={13} aria-hidden="true" /> : <ChevronDown size={13} aria-hidden="true" />}
                     </button>}
-                  </span>
+                  </span>}
                 </th>
               ))}
             </tr>
@@ -672,6 +705,7 @@ export default function FundsTable({
                   {visibleColumns.map((col) => (
                     <td
                       key={col.key}
+                      data-fund-col={col.key}
                       className={`px-2 py-4 ${col.key === 'name' ? 'w-px whitespace-nowrap' : ''} ${col.align === 'start' ? 'text-right' : 'text-center'} ${col.tdClass || ''}`}
                     >
                       {col.render(row, i)}

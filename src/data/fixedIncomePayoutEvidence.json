@@ -1,0 +1,412 @@
+{
+  "10581": {
+    "name": "مشترک کارگزاری کارآفرین",
+    "source": "https://karafarinfunds.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-14",
+    "samplePayouts": [
+      [
+        "1405/08/23",
+        26877
+      ]
+    ]
+  },
+  "10639": {
+    "name": "مشترک یکم ایرانیان",
+    "source": "https://iranianfund.com/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-16",
+    "samplePayouts": [
+      [
+        "1405/08/25",
+        23836
+      ]
+    ]
+  },
+  "10748": {
+    "name": "مشترک فراز اندیش نوین",
+    "source": "https://farazandishnovin.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-16",
+    "samplePayouts": [
+      [
+        "1405/08/25",
+        231
+      ]
+    ]
+  },
+  "10765": {
+    "name": "مشترک آتیه نوین",
+    "source": "https://atiehnovin.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-12-06",
+    "samplePayouts": [
+      [
+        "1405/09/15",
+        24658
+      ]
+    ]
+  },
+  "10784": {
+    "name": "حکمت آشنا ایرانیان",
+    "source": "https://hafund.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-12-06",
+    "samplePayouts": [
+      [
+        "1405/09/15",
+        29322
+      ]
+    ]
+  },
+  "10837": {
+    "name": "یکم کارگزاری بانک کشاورزی",
+    "source": "https://fund1.bkisecurities.com/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-21",
+    "samplePayouts": [
+      [
+        "1405/08/30",
+        25478
+      ]
+    ]
+  },
+  "10883": {
+    "name": "بانک گردشگری",
+    "source": "https://gbifund.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-21",
+    "samplePayouts": [
+      [
+        "1405/08/30",
+        23199
+      ]
+    ]
+  },
+  "10911": {
+    "name": "ارزش آفرینان دی",
+    "source": "https://afdayfund.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-12-06",
+    "samplePayouts": [
+      [
+        "1405/09/15",
+        27124
+      ]
+    ]
+  },
+  "10915": {
+    "name": "گسترش فردای ایرانیان",
+    "source": "https://gostareshfund.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-12-06",
+    "samplePayouts": [
+      [
+        "1405/09/15",
+        265
+      ]
+    ]
+  },
+  "11008": {
+    "name": "بانک ایران زمین",
+    "source": "https://izfund.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-21",
+    "samplePayouts": [
+      [
+        "1405/08/30",
+        25192
+      ]
+    ]
+  },
+  "11049": {
+    "name": "امین آشنا ایرانیان",
+    "source": "https://iafi.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-16",
+    "samplePayouts": [
+      [
+        "1405/08/25",
+        25479
+      ]
+    ]
+  },
+  "11098": {
+    "name": "لوتوس پارسیان",
+    "source": "https://parsianlotusfund.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-16",
+    "samplePayouts": [
+      [
+        "1405/08/25",
+        23442
+      ]
+    ]
+  },
+  "11142": {
+    "name": "ره آورد آباد مسکن",
+    "source": "https://maskanfund.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-12-06",
+    "samplePayouts": [
+      [
+        "1405/09/15",
+        26320
+      ]
+    ]
+  },
+  "11145": {
+    "name": "اندوخته پایدار سپهر",
+    "source": "https://apsepehr.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-16",
+    "samplePayouts": [
+      [
+        "1405/08/25",
+        25480
+      ]
+    ]
+  },
+  "11158": {
+    "name": "مشترک پیروزان پارسیان",
+    "source": "https://pirouzanfund.com/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-21",
+    "samplePayouts": [
+      [
+        "1405/08/30",
+        23843
+      ]
+    ]
+  },
+  "11168": {
+    "name": "مشترک هزاره سوم پاد",
+    "source": "https://hezareh3-pod.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-12-06",
+    "samplePayouts": [
+      [
+        "1405/09/15",
+        26302
+      ]
+    ]
+  },
+  "11217": {
+    "name": "مشترک سپهر تدبیرگران",
+    "source": "https://sepehr.tadbirfunds.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-12-06",
+    "samplePayouts": [
+      [
+        "1405/09/15",
+        27391
+      ]
+    ]
+  },
+  "11302": {
+    "name": "در اوراق بهادار با درآمد ثابت کاریزما",
+    "source": "https://fixedincome.charismafunds.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-16",
+    "samplePayouts": [
+      [
+        "1405/08/25",
+        24658
+      ]
+    ]
+  },
+  "11338": {
+    "name": "مشترک افق کارگزاری بانک خاورمیانه",
+    "source": "https://ofoghfund.mebbco.com/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-16",
+    "samplePayouts": [
+      [
+        "1405/08/25",
+        25891
+      ]
+    ]
+  },
+  "11449": {
+    "name": "اعتماد ملل",
+    "source": "https://emelalfund.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-21",
+    "samplePayouts": [
+      [
+        "1405/08/30",
+        26302
+      ]
+    ]
+  },
+  "11517": {
+    "name": "اعتماد کارگزاری بانک ملی ایران",
+    "source": "https://etemadbmifund.com/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-12-06",
+    "samplePayouts": [
+      [
+        "1405/09/15",
+        230
+      ]
+    ]
+  },
+  "11551": {
+    "name": "هدیه فارابی",
+    "source": "https://exir2.irfarabi.com/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-12-06",
+    "samplePayouts": [
+      [
+        "1405/09/15",
+        247
+      ]
+    ]
+  },
+  "11661": {
+    "name": "پیشگامان سرمایه نوآفرین",
+    "source": "https://psnfund.com/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-16",
+    "samplePayouts": [
+      [
+        "1405/08/25",
+        23427
+      ]
+    ]
+  },
+  "11701": {
+    "name": "صندوق سرمایه گذاری اندوخته آمیتیس",
+    "source": "https://fund1-amitispm.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-12-06",
+    "samplePayouts": [
+      [
+        "1405/09/15",
+        23326
+      ]
+    ]
+  },
+  "11738": {
+    "name": "صندوق سرمایه گذاری اعتبار آفرین ایرانیان",
+    "source": "https://etebarafarinfund.com/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-21",
+    "samplePayouts": [
+      [
+        "1405/08/30",
+        2425
+      ]
+    ]
+  },
+  "11741": {
+    "name": "الماس کوروش",
+    "source": "https://kouroshfund.com/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-16",
+    "samplePayouts": [
+      [
+        "1405/08/25",
+        247
+      ]
+    ]
+  },
+  "11756": {
+    "name": "اتحاد آرمان اقتصاد",
+    "source": "https://ettehadfund.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-16",
+    "samplePayouts": [
+      [
+        "1405/08/25",
+        26000
+      ]
+    ]
+  },
+  "11793": {
+    "name": "ارزش کاوان ایرانیان",
+    "source": "https://akifund.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-11",
+    "samplePayouts": [
+      [
+        "1405/08/20",
+        27436
+      ]
+    ]
+  },
+  "11983": {
+    "name": "خزانه داریوش",
+    "source": "https://khazaneh.dariush.fund/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-12-06",
+    "samplePayouts": [
+      [
+        "1405/09/15",
+        265
+      ]
+    ]
+  },
+  "11997": {
+    "name": "شکوه اوج دماوند",
+    "source": "https://shokouhdamavandfund.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-11",
+    "samplePayouts": [
+      [
+        "1405/08/20",
+        247
+      ]
+    ]
+  },
+  "12010": {
+    "name": "ندای ماندگار دماوند",
+    "source": "https://nmandegardamavandfund.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-16",
+    "samplePayouts": [
+      [
+        "1405/08/25",
+        24670
+      ]
+    ]
+  },
+  "12161": {
+    "name": "ثبات نوید",
+    "source": "https://sobatfund.navidfg.com/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-12-06",
+    "samplePayouts": [
+      [
+        "1405/09/15",
+        1424874
+      ]
+    ]
+  },
+  "12342": {
+    "name": "رویش ثروت سینا",
+    "source": "https://sinarouyesh.ir/api/v1/public/fundProfits/1",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-11-11",
+    "samplePayouts": [
+      [
+        "1405/08/20",
+        250
+      ]
+    ]
+  },
+  "11995": {
+    "name": "ترنج سودمند",
+    "insCode": "50264175787486822",
+    "source": "https://t.me/s/toranjcapital?before=2526",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-12-09"
+  },
+  "11416": {
+    "name": "پارند پایدار سپهر",
+    "insCode": "70595828753641750",
+    "source": "https://t.me/s/SepehrIB_co?before=751",
+    "checked": "2026-12-09",
+    "firstProofISO": "2026-12-09"
+  }
+}

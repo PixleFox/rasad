@@ -193,6 +193,7 @@ export default function Commodity() {
           <h2 className="text-sm text-white" style={{ fontWeight: 900 }}>حباب صندوق طلا امروز را دقیق‌تر مقایسه کنید</h2>
           <p className="mt-1 text-xs leading-6 text-text-muted">جدول اختصاصی حباب NAV، حباب ذاتی شمش و سکه و حباب کل، همراه با تاریخ واقعی هر منبع.</p>
         </div>
+        <Link to="/blog/multi-commodity-investment-fund/" className="text-xs text-amber-200 hover:underline">صندوق سرمایه‌گذاری چند کالایی</Link>
         <Link to="/gold-fund-bubble/" className="shrink-0 rounded-xl border border-amber-300/30 bg-amber-300/10 px-4 py-2.5 text-center text-xs text-amber-200 hover:bg-amber-300/15" style={{ fontWeight: 850 }}>
           جدول حباب صندوق‌های طلا امروز
         </Link>

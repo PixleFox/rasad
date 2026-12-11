@@ -23,6 +23,21 @@ def tse_day(value):
         return None
 
 
+def aum_day(value, requested):
+    """Date of the observation itself, never ingestion day or a future day."""
+    try:
+        observed = date.fromisoformat(str(value or '')[:10]).isoformat()
+        return observed if observed <= requested else None
+    except (TypeError, ValueError):
+        return None
+
+
+def prefer_tsetmc_aum(direct_value, direct_date, tse_date, requested):
+    incoming = aum_day(tse_date, requested)
+    recorded = aum_day(direct_date, requested)
+    return bool(incoming and (not direct_value or not recorded or incoming >= recorded))
+
+
 def ensure_schema(db):
     db.executescript('''
       CREATE TABLE IF NOT EXISTS fund_tsetmc_latest (
@@ -235,7 +250,13 @@ def overlay_tsetmc(items_by_id, daily, latest, requested):
         issue_nav = positive(tse_latest.get('subscription_nav'))
         aum = positive(tse_latest.get('aum_rial')) if tse_latest.get('aum_source') != 'tsetmc-market-calculated' else None
         fallback_aum = positive(item.get('fundSize') or item.get('netAsset'))
-        is_leveraged = int(item.get('fundType') or 0) == 22
+        fund_type = int(item.get('fundType') or 0)
+        is_leveraged = fund_type == 22
+        if fund_type == 4:
+            fallback_aum = positive(item.get('fundSize')) or positive(item.get('netAsset'))
+            if not prefer_tsetmc_aum(fallback_aum, item.get('_rasadAumDate'),
+                                      tse_latest.get('aum_date'), requested_day):
+                aum = None
         # Preserve the coherent source pair before replacing individual fields.
         # An already-overlaid TSETMC count must not be relabeled as Fipiran.
         fipiran_units = positive(item.get('investedUnits'))
@@ -280,7 +301,10 @@ def overlay_tsetmc(items_by_id, daily, latest, requested):
             item['_rasadAumSource'] = tse_latest.get('aum_source') or 'tsetmc-calculated'
             item['_rasadAumDate'] = tse_latest.get('aum_date')
         elif fallback_aum:
-            item['_rasadAumSource'] = 'fipiran-fallback'
+            if fund_type == 4:
+                item.setdefault('_rasadAumSource', 'fipiran-fallback')
+            else:
+                item['_rasadAumSource'] = 'fipiran-fallback'
 
         market_price = positive(tse_daily.get('market_price') or tse_daily.get('closing_price'))
         adjusted_return_index = positive(tse_daily.get('adjusted_return_index'))

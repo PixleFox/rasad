@@ -27,7 +27,9 @@ def fetch_live_target(target):
     # Share the persisted upstream cache with browser requests instead of
     # downloading the same fund again via two independent pipelines.
     with connect() as db:
-        instrument, _, _ = get_tsetmc_json(db, f'Instrument/GetInstrumentInfo/{ins_code}', ttl_seconds=15)
+        instrument, _, _ = get_tsetmc_json(
+            db, f'Instrument/GetInstrumentInfo/{ins_code}', instrument_reuse_seconds=60,
+        )
         try:
             etf, _, _ = get_tsetmc_json(db, f'Fund/GetETFByInsCode/{ins_code}', ttl_seconds=15)
         except Exception:
@@ -122,3 +124,4 @@ def main():
 
 if __name__ == '__main__':
     main()
+

@@ -1,0 +1,48 @@
+.rasad-revolve-dialog{width:min(472px,calc(100% - 22px));padding:0;border:0;background:transparent;overflow:visible;max-height:none;color:var(--text);position:fixed;inset:0;margin:auto}
+.rasad-revolve-dialog::backdrop{background:rgb(5 8 15 / .57)}
+.rasad-revolve-dialog .message-panel{position:relative;isolation:isolate;border-radius:24px;padding:53px 18px 20px;text-align:center;border:1px solid rgb(0 255 157 / .28);background:radial-gradient(ellipse at 51% 54%,rgb(0 255 157 / .095),transparent 63%),var(--surface);box-shadow:0 25px 80px rgb(5 8 15 / .5);max-height:calc(100dvh - 24px);overflow-y:auto;overscroll-behavior:contain}
+.rasad-revolve-dialog .toolbar{position:absolute;top:8px;left:8px;right:8px;display:flex;justify-content:flex-start;direction:ltr}
+.rasad-revolve-dialog .icon-action{display:grid;place-items:center;height:44px;width:44px;color:var(--text);background:transparent;border:1px solid transparent;border-radius:10px;cursor:pointer}.rasad-revolve-dialog .icon-action:hover{border-color:rgb(0 255 157 / .28);background:rgb(0 255 157 / .08)}.rasad-revolve-dialog :focus-visible{outline:2px solid var(--green);outline-offset:2px}.rasad-revolve-dialog .icon-action:focus-visible{outline-offset:-2px}
+.rasad-revolve-dialog h2{font-size:clamp(17px,4.6vw,22px);line-height:1.75;margin:0;font-weight:400}.rasad-revolve-dialog .promise{font-size:clamp(12px,3.55vw,15px);margin:4px auto 0;line-height:1.9;color:var(--text)}.rasad-revolve-dialog strong{font-weight:900}.rasad-revolve-dialog .promise strong{font-size:clamp(20px,5.15vw,26px);line-height:1.3;white-space:nowrap}
+.rasad-revolve-dialog .pie{width:min(244px,67vw);height:auto;aspect-ratio:236/214;display:block;margin:2px auto 0;overflow:visible}
+.rasad-revolve-dialog .free-note{margin:-7px 0 10px;font-size:12px;color:var(--text);line-height:1.7;letter-spacing:.01em}.rasad-revolve-dialog .slice-label{font-size:12px;font-weight:900;pointer-events:none}.rasad-revolve-dialog .cta{display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;background:var(--green);color:var(--space);text-decoration:none;font-size:16px;font-weight:900;border-radius:12px}.rasad-revolve-dialog .cta:hover{filter:brightness(1.10)}
+.rasad-revolve-dialog .envelope{position:absolute;z-index:3;pointer-events:none;width:104px;height:82px;inset:46% 50% auto auto;transform:translate(50%,-50%);display:none;filter:drop-shadow(0 0 12px rgb(0 255 157 / .32))}
+@media(prefers-reduced-motion:no-preference){
+.rasad-revolve-dialog[open] .envelope{display:block;animation:rasad-revolve-arrive .97s ease-out both}
+.rasad-revolve-dialog[open] .flap{transform-origin:50px 12px;animation:rasad-revolve-unseal .38s cubic-bezier(.17,.8,.25,1) .31s both}
+.rasad-revolve-dialog[open] .message-panel{animation:rasad-revolve-unfold .61s cubic-bezier(.18,.8,.27,1) .41s both}
+.rasad-revolve-dialog[open] .slice{animation:rasad-revolve-tessera 1.7s cubic-bezier(.43,0,.38,1) var(--delay) 2 both}
+.rasad-revolve-dialog[open] .slice-0{--x:7px;--y:-12px;--delay:.83s}
+.rasad-revolve-dialog[open] .slice-1{--x:8px;--y:11px;--delay:1.02s}
+.rasad-revolve-dialog[open] .slice-2{--x:-9px;--y:11px;--delay:1.20s}
+.rasad-revolve-dialog[open] .slice-3{--x:-8px;--y:-10px;--delay:1.37s}
+.rasad-revolve-dialog[open] #article-risk-title,.rasad-revolve-dialog[open] .promise{animation:rasad-revolve-reveal-copy .24s ease-out .69s both}
+.rasad-revolve-dialog[open] .cta{animation:rasad-revolve-reveal-copy .22s ease-out .77s both}
+ @keyframes rasad-revolve-reveal-copy{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:translateY(0)}}
+.rasad-revolve-dialog[open] .dialog-core{animation:rasad-revolve-core .49s cubic-bezier(.18,.8,.27,1) .59s both}
+.rasad-revolve-dialog dialog[data-paused] .slice{animation-play-state:paused}
+ @keyframes rasad-revolve-arrive{0%{opacity:0;transform:translate(50%,-26%) scale(.63) rotate(-16deg)}36%{opacity:1;transform:translate(50%,-56%) scale(1.1) rotate(3deg)}64%{opacity:1;transform:translate(50%,-49%) scale(1) rotate(0)}100%{opacity:0;transform:translate(50%,31%) scale(.72) rotate(0)}}
+ @keyframes rasad-revolve-unseal{0%{transform:scaleY(1)}100%{transform:scaleY(-.82)}}
+ @keyframes rasad-revolve-unfold{0%{opacity:0;transform:translateY(17px) scale(.86);clip-path:inset(48% 40% 46% round 28px)}60%{opacity:1;transform:translateY(-4px) scale(1.018);clip-path:inset(0 0 0 round 24px)}100%{opacity:1;transform:none;clip-path:inset(0 0 0 round 24px)}}
+ @keyframes rasad-revolve-tessera{0%,100%{transform:translate(0,0)}38%{transform:translate(calc(var(--x) * .52),calc(var(--y) - 4px))}66%{transform:translate(calc(var(--x) * .17),calc(var(--y) * .17))}}
+ @keyframes rasad-revolve-core{from{opacity:0;transform:scale(.65);transform-origin:118px 99px}to{opacity:1;transform:scale(1);transform-origin:118px 99px}}
+}
+@media(prefers-reduced-motion:reduce){.rasad-revolve-dialog .pause{display:none}}
+@media(max-height:480px){.rasad-revolve-dialog .message-panel{padding-top:45px}.rasad-revolve-dialog .pie{height:128px;width:138px}}
+
+.rasad-revolve-dialog #morph-source,.rasad-revolve-dialog #logo-morph-particles{opacity:0;pointer-events:none}
+.rasad-revolve-dialog .pie-morph[data-morph] .slice{animation:none}
+.rasad-revolve-dialog .pie-morph[data-morph="intro"] .slice{opacity:0}
+.rasad-revolve-dialog .pie-morph[data-morph="blend"] .slice{opacity:1;transition:opacity .32s ease-out}
+.rasad-revolve-dialog .pie-morph .slice-label{font-size:12px}
+@media(prefers-reduced-motion:reduce){.rasad-revolve-dialog #morph-source,.rasad-revolve-dialog #logo-morph-particles{display:none}.rasad-revolve-dialog .pie-morph .slice{opacity:1!important;animation:none!important}}
+
+.rasad-revolve-dialog .allocation-badge rect{fill:#090f1b;stroke:var(--tone);stroke-opacity:.8}
+.rasad-revolve-dialog .allocation-badge text{fill:var(--tone);font-size:12px;font-weight:900;direction:ltr;unicode-bidi:isolate}
+.rasad-revolve-dialog .free-note span{white-space:nowrap}
+.rasad-revolve-dialog .pie-morph[data-morph="intro"] #allocation-badges{opacity:0}
+.rasad-revolve-dialog .pie-morph .allocation-badge{transition:opacity .18s}
+.rasad-revolve-dialog #morph-source path{filter:drop-shadow(0 0 5px rgb(0 255 157 / .45))}
+@media(prefers-reduced-motion:reduce){.rasad-revolve-dialog .pie-morph #allocation-badges{opacity:1!important}.rasad-revolve-dialog .pie-morph .allocation-badge{opacity:1!important;transform:none!important}}
+.rasad-revolve-dialog{--space:#05080F;--surface:#0A111F;--green:#00FF9D;--text:#E8EDF5;--muted:#6B7A93}
+.rasad-revolve-dialog .message-panel .pie{pointer-events:none}

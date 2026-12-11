@@ -28,21 +28,31 @@ def _is_iran_workday(day):
     return day.weekday() not in (3, 4)
 
 
-def _average_payload(rows, working_days, source):
-    ordered = sorted(rows, key=lambda row: row[0])[-working_days:]
-    if len(ordered) < working_days:
+def _dated(value, requested):
+    try:
+        observed = date.fromisoformat(str(value or '')[:10])
+    except (ValueError, TypeError):
         return None
-    values = [row[1] for row in ordered]
+    return observed.isoformat() if observed <= requested and _is_iran_workday(observed) else None
+
+
+def _five_recent(points, sessions, requested, source):
+    days = sorted(sessions)[-5:]
+    if len(days) != 5 or (requested - date.fromisoformat(days[-1])).days > 5:
+        return None
+    if (date.fromisoformat(days[-1]) - date.fromisoformat(days[0])).days > 12:
+        return None
+    if any(day not in points or points[day] is None for day in days):
+        return None
+    values = [points[day] for day in days]
     average = sum(values) / len(values)
-    # A fully flat fallback series is commonly a missing/stale source signal;
-    # do not turn that into a misleading numeric zero.
-    if not math.isfinite(average) or all(abs(value) < 1e-12 for value in values):
+    if not math.isfinite(average):
         return None
     return {
         'averageDailyRate': round(average, 6),
-        'observationCount': len(values),
-        'startDate': ordered[0][0],
-        'endDate': ordered[-1][0],
+        'observationCount': 5,
+        'startDate': days[0],
+        'endDate': days[-1],
         'source': source,
     }
 
@@ -52,63 +62,73 @@ def calculate_fixed_income_daily_rates(db, requested_day, working_days=5, lookba
     if working_days != 5:
         raise ValueError('workingDays must be 5')
     start_day = (requested - timedelta(days=lookback_days)).isoformat()
-
-    fixed_rows = db.execute('''
-      SELECT fund_id FROM fund_master
+    fixed_rows = db.execute("""
+      SELECT fund_id, trade_method, ins_code, symbol FROM fund_master
       WHERE fund_type=4 AND status='active'
-    ''').fetchall()
-    fixed_ids = {row['fund_id'] for row in fixed_rows}
-    if not fixed_ids:
-        return {'requestedDate': requested.isoformat(), 'workingDays': working_days, 'rates': {}}
+    """).fetchall()
+    etf = {r['fund_id'] for r in fixed_rows if (r['ins_code'] and r['symbol']) or r['trade_method'] == 'Negotiable'}
+    issuance = {r['fund_id'] for r in fixed_rows if r['trade_method'] == 'IssuanceAndCancellation'} - etf
 
-    placeholders = ','.join('?' for _ in fixed_ids)
-    tsetmc_points = defaultdict(list)
-    market_rows = db.execute(f'''
-      SELECT fund_id, observation_date, market_price, closing_price, yesterday_price
-      FROM fund_tsetmc_daily
-      WHERE fund_id IN ({placeholders})
-        AND observation_date BETWEEN ? AND ?
-      ORDER BY observation_date
-    ''', (*sorted(fixed_ids), start_day, requested.isoformat())).fetchall()
-    for row in market_rows:
-        price = _number(row['market_price']) or _number(row['closing_price'])
-        yesterday = _number(row['yesterday_price'])
-        if price and yesterday and price > 0 and yesterday > 0:
-            tsetmc_points[row['fund_id']].append((
-                row['observation_date'],
-                (price / yesterday - 1) * 100,
-            ))
-
-    source_rows = db.execute('''
-      SELECT source_key, fund_id FROM fund_source_identity WHERE source='fipiran'
-    ''').fetchall()
-    fund_by_source = {row['source_key']: row['fund_id'] for row in source_rows}
-    fipiran_points = defaultdict(list)
-    snapshot_rows = db.execute('''
-      SELECT snapshot_date, items_json FROM fipiran_snapshots
-      WHERE snapshot_date BETWEEN ? AND ?
-      ORDER BY snapshot_date
-    ''', (start_day, requested.isoformat())).fetchall()
-    for snapshot in snapshot_rows:
-        snapshot_day = date.fromisoformat(snapshot['snapshot_date'])
-        if not _is_iran_workday(snapshot_day):
+    tsetmc_points = defaultdict(dict)
+    market_sessions = set()
+    for row in db.execute("""
+      SELECT d.fund_id, d.observation_date, d.closing_price, d.yesterday_price
+      FROM fund_tsetmc_daily d JOIN fund_master f ON f.fund_id=d.fund_id
+      WHERE f.fund_type=4 AND f.status='active' AND d.trade_count>0
+        AND d.observation_date BETWEEN ? AND ?
+      ORDER BY d.observation_date
+    """, (start_day, requested.isoformat())).fetchall():
+        fund_id = row['fund_id']
+        day = _dated(row['observation_date'], requested)
+        if fund_id not in etf or not day:
             continue
+        market_sessions.add(day)
+        close = _number(row['closing_price'])
+        reference = _number(row['yesterday_price'])
+        ratio = close / reference if close and reference and reference > 0 else None
+        # Same official adjusted previous-price basis as the Rasad TSETMC
+        # market index. Never blend raw last trade with close, or replace with NAV.
+        if ratio is not None and 0.5 <= ratio <= 1.5:
+            tsetmc_points[fund_id][day] = (ratio - 1) * 100
+
+    source_rows = db.execute("""
+      SELECT source_key, fund_id FROM fund_source_identity WHERE source='fipiran'
+    """).fetchall()
+    fund_by_source = {row['source_key']: row['fund_id'] for row in source_rows}
+    fipiran_points = defaultdict(dict)
+    fipiran_sessions = set()
+    snapshots = db.execute("""
+      SELECT snapshot_date, items_json FROM fipiran_snapshots
+      WHERE snapshot_date BETWEEN ? AND ? ORDER BY snapshot_date
+    """, (start_day, requested.isoformat())).fetchall()
+    for snapshot in snapshots:
         for item in json.loads(snapshot['items_json']):
             fund_id = fund_by_source.get(_fipiran_source_key(item))
-            if fund_id not in fixed_ids:
+            if fund_id not in issuance:
                 continue
-            daily_rate = _number(item.get('dailyEfficiency'))
-            if daily_rate is None or not -100 < daily_rate < 100:
+            observed = _dated(item.get('date'), requested)
+            if not observed or observed < start_day:
                 continue
-            fipiran_points[fund_id].append((snapshot['snapshot_date'], daily_rate))
+            rate = _number(item.get('dailyEfficiency'))
+            if rate is None or not -100 < rate < 100:
+                continue
+            fipiran_sessions.add(observed)
+            fipiran_points[fund_id][observed] = rate
 
     rates = {}
-    for fund_id in fixed_ids:
-        result = _average_payload(tsetmc_points.get(fund_id, []), working_days, 'tsetmc-market')
-        if result is None:
-            result = _average_payload(fipiran_points.get(fund_id, []), working_days, 'fipiran-daily-efficiency')
-        if result is not None:
-            rates[fund_id] = result
+    for ids, points, sessions, source in (
+        (etf, tsetmc_points, market_sessions, 'tsetmc-market'),
+        (issuance, fipiran_points, fipiran_sessions, 'fipiran-daily-efficiency'),
+    ):
+        for fund_id in ids:
+            available = points.get(fund_id, {})
+            # Fipiran does not publish all funds on a common intraday
+            # timetable. Use that fund's latest five dated workday reports,
+            # provided the series is recent and the window stays bounded.
+            fund_sessions = sessions if fund_id in etf else available
+            result = _five_recent(available, fund_sessions, requested, source)
+            if result is not None:
+                rates[fund_id] = result
 
     return {
         'requestedDate': requested.isoformat(),

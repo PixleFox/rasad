@@ -1,6 +1,9 @@
+import ArticleComments from '../components/ArticleComments'
+import { Fragment } from 'react'
 import { Link, Navigate, useParams } from 'react-router-dom'
 import { ArrowLeft, ArrowRight, BookOpen, CalendarDays, CheckCircle2, Clock, ExternalLink, List, Sparkles } from 'lucide-react'
 import { blogPosts, getBlogPost } from '../data/blogPosts'
+import ArticleRiskPrompt from '../components/ArticleRiskPrompt'
 
 function formatDate(date) {
   return new Intl.DateTimeFormat('fa-IR', { year: 'numeric', month: 'long', day: 'numeric' }).format(new Date(date))
@@ -69,7 +72,8 @@ export default function BlogPost() {
               <ol className="mt-3 border-t border-cyan-100 pt-3">{post.sections.map((section, index) => <li key={section.heading}><a href={`#section-${index + 1}`} className="block py-2 text-xs leading-6 text-slate-600">{section.heading}</a></li>)}</ol>
             </details>
             {post.sections.map((section, sectionIndex) => (
-              <section id={`section-${sectionIndex + 1}`} key={section.heading} className="mb-10 min-w-0 scroll-mt-24 sm:mb-12 sm:scroll-mt-28 last:mb-0">
+              <Fragment key={section.heading}>
+              <section id={`section-${sectionIndex + 1}`} className="mb-10 min-w-0 scroll-mt-24 sm:mb-12 sm:scroll-mt-28 last:mb-0">
                 <div className="mb-5 flex items-start gap-3">
                   <span className="mt-1 grid h-7 w-7 shrink-0 place-items-center rounded-full bg-cyan-50 text-xs font-black text-cyan-700">{(sectionIndex + 1).toLocaleString('fa-IR')}</span>
                   <h2 className="break-words text-lg leading-8 text-slate-950 sm:text-2xl sm:leading-9" style={{ fontWeight: 900 }}>{section.heading}</h2>
@@ -97,6 +101,8 @@ export default function BlogPost() {
                 {section.chart && <BarChart chart={section.chart} />}
                 {section.note && <div className="mt-6 rounded-2xl border-r-4 border-amber-400 bg-amber-50 p-5">{section.note.map((paragraph) => <p key={paragraph} className="mb-3 text-sm leading-8 text-amber-950/75 last:mb-0">{paragraph}</p>)}</div>}
               </section>
+              {sectionIndex === Math.max(0, Math.ceil(post.sections.length * .45) - 1) && <ArticleRiskPrompt key={post.slug} />}
+              </Fragment>
             ))}
 
             <section className="mt-12 border-t border-slate-200 pt-10">
@@ -135,6 +141,7 @@ export default function BlogPost() {
           <h2 className="mb-5 text-xl font-black text-slate-900">مطالب پیشنهادی</h2>
           <div className="grid gap-4 sm:grid-cols-3">{relatedPosts.map((item) => <Link key={item.slug} to={`/blog/${item.slug}`} className="rounded-2xl border border-slate-200 bg-white p-5 shadow-[0_10px_30px_rgba(15,23,42,0.04)] transition hover:-translate-y-1 hover:border-cyan-300"><span className="text-[0.65rem] font-extrabold text-cyan-700">{item.category}</span><h3 className="mt-2 text-sm font-black leading-7 text-slate-900">{item.title}</h3></Link>)}</div>
         </section>
+        <ArticleComments key={post.slug} slug={post.slug} />
       </article>
     </main>
   )

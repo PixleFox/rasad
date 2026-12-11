@@ -1,5 +1,6 @@
 import re
 from fund_unit_adjustments import comparable_return
+from fund_display_names import with_display_name
 from datetime import date, timedelta
 
 
@@ -60,12 +61,33 @@ def actual_date(item):
     return item.get('_rasadDataDate')
 
 
+def public_fund(item, requested_date=None):
+    """Normalize user-facing fields without modifying the stored snapshot."""
+    row = with_display_name(item, identity(item))
+    observations = item.get('_rasadFieldObservations') or {}
+    units = observations.get('units') or {}
+    if (units.get('eligible') is False and not units.get('source')
+            and not units.get('date') and number(item.get('investedUnits')) == 0):
+        row['investedUnits'] = None
+    if (str(item.get('regNo') or '') == '11626'
+            and str(requested_date or '') >= '2026-07-18'):
+        row['lifecycle'] = {'status': 'liquidated', 'sourceUrl': 'https://asamidfund.ir/'}
+    return row
+
+
+def public_fund_payload(payload):
+    day = payload.get('requestedDate') or payload.get('date')
+    return dict(payload, items=[public_fund(i, day) for i in payload.get('items') or []])
+
+
 def light_fund(item, *, include_capacity=False):
+    item = with_display_name(item, identity(item))
     nav = source_value({key: item.get(key) for key in ('cancelNav', 'statisticalNav', 'issueNav')})
     return {
         'id': identity(item),
         'regNo': item.get('regNo'),
         'name': item.get('name') or '',
+        **({'registeredName': item['_rasadRegisteredName']} if item.get('_rasadRegisteredName') else {}),
         'symbol': item.get('smallSymbolName') or None,
         'type': item.get('fundType'),
         'dataDate': item.get('_rasadDataDate'),
@@ -86,6 +108,7 @@ def light_fund(item, *, include_capacity=False):
         'marketInstruments': item.get('_rasadMarketInstruments') or [],
         'fieldObservations': item.get('_rasadFieldObservations') or {},
         'dataQuality': item.get('_rasadDataQuality') or 'unknown',
+        **({'lifecycle': item['lifecycle']} if item.get('lifecycle') else {}),
         **({'capacity': {
             'issuedUnits': item.get('_rasadIssuedUnits'),
             'maxUnits': item.get('_rasadMaxUnits'),
@@ -100,7 +123,7 @@ def light_payload(payload, *, include_capacity=False):
         'date': payload.get('date'),
         'fetchedAt': payload.get('fetchedAt'),
         'coverage': payload.get('coverage'),
-        'items': [light_fund(item, include_capacity=include_capacity) for item in payload.get('items') or []],
+        'items': [light_fund(item, include_capacity=include_capacity) for item in public_fund_payload(payload)['items']],
     }
 
 
@@ -124,7 +147,7 @@ def monthly_dividend_fixed_income_payload(payload):
         rows.append({
             'id': identity(item),
             'regNo': item.get('regNo'),
-            'name': item.get('name') or '',
+            'name': with_display_name(item, identity(item)).get('name') or '',
             'symbol': item.get('smallSymbolName') or None,
             'annualReturn': number(item.get('annualEfficiency')),
             'paymentIntervalMonths': 1,
@@ -156,7 +179,7 @@ def detail_payload(payload, fund_id):
                 'requestedDate': payload.get('requestedDate'),
                 'date': payload.get('date'),
                 'fetchedAt': payload.get('fetchedAt'),
-                'item': item,
+                'item': public_fund(item, payload.get('requestedDate') or payload.get('date')),
             }
     return None
 

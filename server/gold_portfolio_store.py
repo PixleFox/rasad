@@ -120,6 +120,20 @@ def store_payload(db_path: str | Path, payload: dict[str, Any]) -> dict[str, int
     return {'storedCount': inserted}
 
 
+def _collapse_exact_unlabeled_aliases(rows):
+    # Only when the published portfolio, fund name, source and report dates match.
+    # Missing reports and identities with different non-empty symbols remain separate.
+    fields = ('fundId', 'fundName', 'requestedReportEndDate', 'reportEndDate',
+              'isDateFallback', 'status', 'statusDetail', 'goldBarAssetPct',
+              'goldCoinAssetPct', 'sourceUrl', 'allocationSourceRequestedDate',
+              'isHistoricalFallback')
+    def fingerprint(row):
+        return tuple(row.get(k) for k in fields)
+    identified = {fingerprint(r) for r in rows if r.get('symbol') and r.get('sourceUrl')
+                  and r.get('reportEndDate') and r.get('status') == 'ok'}
+    return [r for r in rows if r.get('symbol') or fingerprint(r) not in identified]
+
+
 def latest_payload(db) -> dict[str, Any] | None:
     ensure_schema(db)
     latest = db.execute('''
@@ -139,7 +153,7 @@ def latest_payload(db) -> dict[str, Any] | None:
       WHERE requested_report_end_date=?
       ORDER BY fund_name
         ''', (requested_date,)).fetchall()
-        return [{
+        shaped = [{
                 'fundId': row['fund_id'],
                 'symbol': row['symbol'],
                 'fundName': row['fund_name'],
@@ -152,6 +166,7 @@ def latest_payload(db) -> dict[str, Any] | None:
                 'goldCoinAssetPct': row['gold_coin_asset_pct'],
                 'sourceUrl': row['source_url'],
             } for row in rows]
+        return shaped
 
     shaped = rows_for(latest['requested_report_end_date'])
     # A late/missing Codal report must not erase a previously valid allocation.
@@ -184,6 +199,7 @@ def latest_payload(db) -> dict[str, Any] | None:
                 'allocationSourceRequestedDate': fallback['requested_report_end_date'],
                 'isHistoricalFallback': True,
             })
+    shaped = _collapse_exact_unlabeled_aliases(shaped)
     previous = db.execute('''
       SELECT requested_report_end_date
       FROM gold_portfolio_snapshots
@@ -200,5 +216,5 @@ def latest_payload(db) -> dict[str, Any] | None:
         'reviewCount': sum(row['status'] != 'ok' for row in shaped),
         'rows': shaped,
         'previousRequestedReportEndDate': previous_date,
-        'previousRows': rows_for(previous_date) if previous_date else [],
+        'previousRows': _collapse_exact_unlabeled_aliases(rows_for(previous_date)) if previous_date else [],
     }

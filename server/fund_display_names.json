@@ -1,0 +1,41 @@
+{
+  "version": 1,
+  "names": {
+    "ins:11540236653207133": {
+      "registration": "12346",
+      "displayName": "اندوخته داریوش",
+      "registeredName": "صندوق سرمایه‌گذاری در اوراق بهادار با درآمد ثابت اندوخته داریوش",
+      "officialSource": "https://andokhte.dariush.fund/"
+    },
+    "ins:15001802434062073": {
+      "registration": "12322",
+      "displayName": "سینرژی",
+      "registeredName": "صندوق سرمایه‌گذاری مبتنی بر کالای فارابی",
+      "officialSource": "https://energy.irfarabi.ir/"
+    },
+    "ins:17256671865959496": {
+      "registration": "12605",
+      "displayName": "تاج طاووس خاورمیانه",
+      "registeredName": "صندوق سرمایه‌گذاری در اوراق بهادار با درآمد ثابت تاج طاووس خاورمیانه",
+      "officialSource": "https://khavarmianefund.ir/"
+    },
+    "ins:30150802188959856": {
+      "registration": "12577",
+      "displayName": "فاروس نوید",
+      "registeredName": "صندوق سرمایه‌گذاری قابل معامله فاروس نوید",
+      "officialSource": "https://pharosfund.navidfg.com/"
+    },
+    "ins:31805105784643255": {
+      "registration": "12608",
+      "displayName": "اندوخته ممتاز اول",
+      "registeredName": "صندوق سرمایه‌گذاری اندوخته ممتاز اول",
+      "officialSource": "https://andoukhteh1.ir/"
+    },
+    "ins:8688959373404772": {
+      "registration": "12602",
+      "displayName": "توانا",
+      "registeredName": "صندوق سرمایه‌گذاری در اوراق بهادار با درآمد ثابت توانا",
+      "officialSource": "https://tavanafixed.ir/"
+    }
+  }
+}

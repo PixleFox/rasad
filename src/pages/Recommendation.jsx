@@ -1,5 +1,6 @@
 import { useMemo, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
+import { trackRiskPrompt } from '../lib/articleRiskPrompt'
 import { AnimatePresence, motion } from 'framer-motion'
 import {
   ArrowLeft,
@@ -189,6 +190,8 @@ function Result({ personal, score, profile, capacity, dimensions, saveState, onR
 }
 
 export default function Recommendation() {
+  const [params] = useSearchParams()
+  const fromArticlePrompt = params.get('from') === 'article-risk'
   const { funds, endDate, loading: fundsLoading } = useRangeFunds()
   const [stage, setStage] = useState('intro')
   const [personal, setPersonal] = useState({ name: '', phone: '', age: '', gender: '', consent: false })
@@ -215,6 +218,7 @@ export default function Recommendation() {
       const response = await fetch('/api/risk-assessments', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: personal.name.trim(), phone: normalizePhone(personal.phone), age: Number(personal.age), gender: personal.gender, consent: personal.consent, answers: riskQuestions.map((question, index) => question.kind === 'capacity' ? null : answers[index]).filter(Boolean), score: finalScore, profileCode: finalProfile.code, profileTitle: finalProfile.title, dimensions: getDimensions(answers) }) })
       if (!response.ok) throw new Error('save failed')
       setSaveState('saved')
+      if (fromArticlePrompt) trackRiskPrompt('rasad_risk_prompt_lead')
     } catch { setSaveState('error') }
   }
 
@@ -227,7 +231,7 @@ export default function Recommendation() {
       <div className="pointer-events-none absolute inset-0 opacity-[0.035]" style={{ backgroundImage: 'linear-gradient(rgba(0,212,255,1) 1px, transparent 1px), linear-gradient(90deg, rgba(0,212,255,1) 1px, transparent 1px)', backgroundSize: '54px 54px' }} />
       <motion.img src="/assets/Purple-planet.png" alt="" className="pointer-events-none absolute -left-10 top-28 hidden w-40 opacity-20 sm:block" animate={{ y: [0, -12, 0] }} transition={{ duration: 8, repeat: Infinity }} />
       <div className="relative mx-auto max-w-5xl"><AnimatePresence mode="wait">
-        {stage === 'intro' && <Intro onStart={() => { setStage('quiz'); setQuestionIndex(0); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />}
+        {stage === 'intro' && <Intro onStart={() => { if (fromArticlePrompt) trackRiskPrompt('rasad_risk_prompt_start'); setStage('quiz'); setQuestionIndex(0); window.scrollTo({ top: 0, behavior: 'smooth' }) }} />}
         {stage === 'personal' && <PersonalInfo value={personal} onChange={setPersonal} onContinue={finish} onBack={() => { setStage('quiz'); setQuestionIndex(riskQuestions.length - 1) }} />}
         {stage === 'quiz' && <Quiz questions={shuffledQuestions} index={questionIndex} answers={answers} onAnswer={(value) => setAnswers((current) => ({ ...current, [questionIndex]: value }))} onNext={nextQuestion} onBack={previous} />}
         {stage === 'result' && <Result personal={personal} score={score} profile={profile} capacity={capacity} dimensions={dimensions} saveState={saveState} onRestart={restart} picks={picks} picksLoading={fundsLoading} />}

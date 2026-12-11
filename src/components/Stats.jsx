@@ -151,12 +151,18 @@ export default function Stats() {
           </p>
         </motion.div>
 
-        {coverage?.valid && <p className="mb-4 text-xs leading-6 text-text-muted">
-          {coverage.current.toLocaleString('fa-IR')} رکورد هم‌تاریخ با بسته، {coverage.fallback.toLocaleString('fa-IR')} رکورد با دادهٔ جایگزین
-          {coverage.undated > 0 && `، ${coverage.undated.toLocaleString('fa-IR')} رکورد بدون تاریخ`}.
-          {' '}دارایی و تعداد مدیران برای کل فهرست‌اند؛ تعداد صندوق‌های فعال از این بسته قابل تأیید نیست.
-          {hasLiquidated && ' آسامیدِ منحل‌شده نیز در فهرست ثبت شده است.'}
-        </p>}
+        {coverage?.valid && (
+          <div className="mb-4 text-xs leading-6 text-[#A4B7CC]">
+            <p>{coverage.current.toLocaleString('fa-IR')} هم‌تاریخ · {coverage.fallback.toLocaleString('fa-IR')} دادهٔ جایگزین
+              {coverage.undated > 0 && ` · ${coverage.undated.toLocaleString('fa-IR')} بدون تاریخ`}
+            </p>
+            <p>دارایی کل از آخرین دادهٔ موجود هر صندوق جمع شده؛ تاریخ همهٔ صندوق‌ها لزوماً یکی نیست.</p>
+            <details>
+              <summary className="cursor-pointer">پوشش داده یعنی چه؟</summary>
+              <p>دارایی و مدیران برای کل فهرست‌اند؛ شمار صندوق‌های فعال از این بسته تأیید نمی‌شود.{hasLiquidated && ' آسامیدِ منحل‌شده هم در فهرست ثبت شده است.'}</p>
+            </details>
+          </div>
+        )}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3 sm:gap-5">
           {stats.map((stat) => {
             const liveValue =

@@ -70,13 +70,15 @@ export default function TopFunds() {
       rangeReturnEndDate: fund.navRangeEndDate,
     }))
     : activeFunds.filter((fund) => fund.rangeSource === 'market')
-  const rows = topByRange(comparableFunds, activeType, 5)
+  const eligible = topByRange(comparableFunds, activeType, comparableFunds.length)
+  const categoryCount = activeFunds.filter((fund) => fund.type === activeType && !fund.isCharity).length
+  const rows = eligible.slice(0, 5)
 
   const pickerInputClass =
     'bg-surface/70 border border-neon-cyan/20 rounded-lg px-3 py-2 text-sm text-text-primary font-dana cursor-pointer hover:border-neon-cyan/40 focus:border-neon-cyan/60 focus:outline-none transition-colors duration-200 w-32 text-center'
 
   return (
-    <section id="funds" className="relative overflow-hidden px-4 py-16 sm:py-20">
+    <section id="funds" className="rasad-home-rank relative overflow-hidden px-4 py-16 sm:py-20">
       {/* Background */}
       <div className="absolute inset-0 pointer-events-none">
         <div className="absolute bottom-0 right-1/4 w-[400px] h-[300px] bg-neon-cyan/5 blur-[100px] rounded-full" />
@@ -102,18 +104,15 @@ export default function TopFunds() {
           className="mb-7 flex flex-col gap-5"
         >
           <div>
-            <div className="inline-flex items-center gap-2 mb-3 px-4 py-1.5 rounded-full border border-neon-gold/30 bg-neon-gold/5">
-              <span className="w-1.5 h-1.5 rounded-full bg-neon-gold animate-pulse" />
-              <span className="text-neon-gold text-sm font-dana" style={{ fontWeight: 600 }}>
-                داده‌های فیپیران و TSETMC
-              </span>
-            </div>
             <h2 className="text-3xl sm:text-4xl font-dana text-white" style={{ fontWeight: 900 }}>
               برترین‌های{' '}
               <span className="text-neon-gold" style={{ textShadow: '0 0 30px rgba(251,191,36,0.5)' }}>
                 بازدهی
               </span>
             </h2>
+            <p className="mt-2 text-sm leading-7 text-[#B9C7D9]">
+              قیمت تعدیل‌شده، بازده معامله در بورس را نشان می‌دهد. برای صندوق‌های صدور و ابطالی، بازده را در تب NAV ابطال فیپیران ببینید.
+            </p>
             <p className="text-text-muted text-sm font-dana mt-2" style={{ fontWeight: 600 }}>
               {loading ? (
                 <span className="inline-flex items-center gap-2 text-neon-cyan">
@@ -122,14 +121,14 @@ export default function TopFunds() {
                 </span>
               ) : (
                 <>
-                  بازهٔ درخواستی: از {toJalali(startISO)} تا {toJalali(endISO)}. تاریخ مؤثر هر صندوق در همان ردیف آمده است.
+                  بازهٔ درخواستی: {toJalali(startISO)} تا {toJalali(endISO)}
                 </>
               )}
             </p>
           </div>
 
           {/* Shamsi range pickers */}
-          <div className="ml-auto flex w-fit items-end gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3">
+          <div className="rasad-home-rank-controls ml-auto flex w-fit items-end gap-3 rounded-2xl border border-white/[0.06] bg-white/[0.025] p-3">
             <div className="flex flex-col gap-1">
               <label htmlFor="home-ranking-start" className="text-text-muted text-xs font-dana" style={{ fontWeight: 600 }}>
                 از تاریخ
@@ -199,6 +198,35 @@ export default function TopFunds() {
             </button>
           ))}
         </div>
+        {!loading && !error && categoryCount > 0 && (
+          <p className="mb-3 text-xs leading-6 text-text-muted" role="status">
+            پوشش بازده: {faNum(eligible.length)} از {faNum(categoryCount)} صندوقِ دسته
+          </p>
+        )}
+        {!loading && !error && rows.length > 0 && (
+          <ol className="rasad-home-mobile-rank rounded-2xl border border-neon-cyan/10 bg-surface/40" aria-label="برترین صندوق‌ها بر اساس بازدهی">
+            {rows.map((fund, i) => (
+              <li key={fundIdentityKey(fund)}>
+                <div className="rasad-home-row-head">
+                  <span className="text-xs text-[#A4B7CC]" aria-label={`رتبه ${faNum(i + 1)}`}>{faNum(i + 1)}</span>
+                  <Link to={fundPagePath(fund)} state={{ fund }} className="text-sm font-bold text-text-primary">{fund.name}</Link>
+                  <bdi dir="ltr" className={`text-sm font-bold tabular-nums ${fund.rangeReturn >= 0 ? 'text-neon-green' : 'text-neon-pink'}`}>{fmtPercent(fund.rangeReturn)}</bdi>
+                </div>
+                <span className="rasad-home-row-date">{fund.rangeReturnStartDate && fund.rangeReturnEndDate ? `${toJalali(fund.rangeReturnStartDate)} تا ${toJalali(fund.rangeReturnEndDate)}` : 'تاریخ مؤثر نامشخص'}</span>
+                <details>
+                  <summary>جزئیات صندوق <span className="sr-only">{fund.name}</span></summary>
+                  <dl className="space-y-1 px-3 pb-3 text-xs text-text-primary">
+                    <div><dt className="inline font-bold">مدیر: </dt><dd className="inline">{fund.manager || 'نامشخص'}</dd></div>
+                    <div><dt className="inline font-bold">نماد: </dt><dd className="inline">{fund.symbol || '—'}</dd></div>
+                    <div><dt className="inline font-bold">دارایی تحت مدیریت (میلیارد تومان): </dt><dd className="inline">{fmtSize(fund.sizeRial)}</dd></div>
+                    <div><dt className="inline font-bold">مبنای بازده: </dt><dd className="inline">{basis === 'market' ? 'قیمت تعدیل‌شدهٔ بازار (TSETMC)' : 'NAV ابطال (فیپیران)'}</dd></div>
+                    {fund.stale && fund.staleDate && <div>تاریخ دادهٔ جایگزین: {toJalali(fund.staleDate)}</div>}
+                  </dl>
+                </details>
+              </li>
+            ))}
+          </ol>
+        )}
         {/* Table */}
         <motion.div
           initial={{ opacity: 0, y: 20 }}
@@ -207,7 +235,7 @@ export default function TopFunds() {
           role="table"
           aria-label="برترین صندوق‌ها بر اساس بازدهی"
           aria-busy={loading}
-          className="rounded-2xl border border-neon-cyan/10 overflow-hidden bg-surface/40 backdrop-blur-sm"
+          className={`rounded-2xl border border-neon-cyan/10 overflow-hidden bg-surface/40 backdrop-blur-sm ${!loading && !error && rows.length ? 'rasad-home-rank-table-data' : ''}`}
         >
           {/* Table header */}
           <div
@@ -255,7 +283,7 @@ export default function TopFunds() {
                 initial={{ opacity: 0, x: -10 }}
                 animate={{ opacity: 1, x: 0 }}
                 transition={{ delay: i * 0.04 }}
-                className="grid grid-cols-12 items-center px-4 sm:px-6 py-4 border-b border-neon-cyan/5 last:border-0 hover:bg-neon-cyan/5 transition-all duration-200 cursor-pointer group"
+                className="grid grid-cols-12 items-center px-4 sm:px-6 py-4 border-b border-neon-cyan/5 last:border-0 hover:bg-neon-cyan/5 transition-all duration-200 group"
                 style={
                   i === 0 ? { background: 'rgba(255,215,0,0.04)' }
                   : i === 1 ? { background: 'rgba(192,192,192,0.03)' }
@@ -351,10 +379,13 @@ export default function TopFunds() {
           )}
         </motion.div>
 
-        {/* Note */}
-        <p id="home-ranking-method" className="scroll-mt-24 text-center text-text-muted text-xs font-dana mt-4" style={{ fontWeight: 600 }}>
-          روش رتبه‌بندی: بازده‌ها در هر تب جداگانه مرتب می‌شوند. تب TSETMC فقط قیمت تعدیل‌شدهٔ بازار و تب فیپیران فقط NAV ابطال فیپیران را در هر دو سر بازه به کار می‌برد. در تب فیپیران، مشاهدهٔ بیش از هفت روز قبل از تاریخ درخواستی استفاده نمی‌شود و منبع دیگری جایگزین نمی‌شود.
-        </p>
+        <details id="home-ranking-method" className="scroll-mt-24 mt-4 rounded-xl border border-white/10 px-3 py-2 text-xs font-dana text-text-primary">
+          <summary className="cursor-pointer font-bold">روش رتبه‌بندی</summary>
+          <p className="mt-2 leading-6 text-[#A4B7CC]">
+            هر تب جدا رتبه‌بندی می‌شود. TSETMC قیمت تعدیل‌شدهٔ بازار و فیپیران NAV ابطال را در هر دو سر بازه به کار می‌برد.
+            برای فیپیران، دادهٔ حداکثر هفت روز پیش از هر تاریخ پذیرفته می‌شود؛ دادهٔ منبع دیگر جایگزین نمی‌شود.
+          </p>
+        </details>
         <div className="mt-6 flex justify-center">
           <Link
             to="/ranking/"

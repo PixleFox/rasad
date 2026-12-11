@@ -198,3 +198,39 @@ input {
 .rmdp-rasad .rmdp-ym .rmdp-day span {
   border-radius: 8px;
 }
+
+
+
+.rasad-risk-dialog { box-shadow: 0 22px 90px rgb(5 8 15 / 0.48); }
+.rasad-risk-dialog::backdrop { background: rgb(5 8 15 / 0.46); }
+.rasad-pie-rotor, .rasad-pie-core { transform-origin: 72px 72px; }
+.rasad-pie-rotor { transform: rotate(-90deg); }
+.rasad-pie-slice { stroke-dasharray: var(--risk-slice) 100; stroke-dashoffset: var(--risk-offset); }
+@media (prefers-reduced-motion: no-preference) {
+  .rasad-risk-dialog[open] { animation: rasad-risk-message 680ms cubic-bezier(.18,.8,.27,1) both; }
+  .rasad-risk-dialog[open]::backdrop { animation: rasad-risk-backdrop 280ms ease-out both; }
+  .rasad-risk-dialog[open] .rasad-pie-float { animation: rasad-pie-float 4.8s ease-in-out both; }
+  .rasad-risk-dialog[open] .rasad-pie-rotor { animation: rasad-pie-spin 4.8s cubic-bezier(.16,.6,.22,1) both; }
+  .rasad-risk-dialog[open] .rasad-pie-slice { animation: rasad-pie-draw 950ms cubic-bezier(.16,.72,.25,1) var(--risk-slice-delay) both; }
+  .rasad-risk-dialog[open] .rasad-pie-core { animation: rasad-pie-core 650ms cubic-bezier(.2,.8,.3,1) 420ms both; }
+  @keyframes rasad-risk-message {
+    0% { opacity: 0; transform: translateY(52px) scale(.76) rotate(-2deg); }
+    56% { opacity: 1; transform: translateY(-9px) scale(1.035) rotate(.45deg); }
+    80% { transform: translateY(2px) scale(.993) rotate(0); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @keyframes rasad-risk-backdrop { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes rasad-pie-spin {
+    0% { transform: rotate(-285deg) scale(.85); }
+    22% { transform: rotate(-105deg) scale(1.035); }
+    47% { transform: rotate(-48deg) scale(1); }
+    100% { transform: rotate(270deg) scale(1); }
+  }
+  @keyframes rasad-pie-draw { from { stroke-dasharray: 0 100; } to { stroke-dasharray: var(--risk-slice) 100; } }
+  @keyframes rasad-pie-core {
+    0% { transform: scale(.55); opacity: 0; }
+    65% { transform: scale(1.17); opacity: 1; }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes rasad-pie-float { 0%,100% { transform: translateY(0); } 27% { transform: translateY(-5px); } 63% { transform: translateY(2px); } }
+}

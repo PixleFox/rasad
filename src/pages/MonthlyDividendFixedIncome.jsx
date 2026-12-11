@@ -253,6 +253,7 @@ export default function MonthlyDividendFixedIncome() {
           <article className="rounded-2xl border border-white/[0.07] bg-surface/45 p-5">
             <h2 className="text-base text-white" style={{ fontWeight: 900 }}>قبل از خرید چه چیزی را بررسی کنیم؟</h2>
             <p className="mt-3 text-xs leading-7 text-text-muted">بازده گذشته تضمین آینده نیست. شیوه محاسبه و تقسیم سود، نقدشوندگی، فاصله قیمت ETF با NAV، زمان تسویه و امیدنامه هر صندوق را نیز کنترل کنید.</p>
+            <Link to="/blog/toranj-soudmand-investment-fund/" className="mt-3 inline-flex text-xs text-emerald-200">راهنمای سود ماهانه ترنج سودمند ←</Link>
             <Link to="/funds/fixed-income" className="mt-3 inline-flex text-xs text-emerald-200 hover:text-white" style={{ fontWeight: 850 }}>مقایسه کامل صندوق‌های درآمد ثابت ←</Link>
           </article>
         </section>

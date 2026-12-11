@@ -78,21 +78,36 @@ def is_fresh(cached, now, ttl_seconds):
     )
 
 
-def get_tsetmc_json(db, path, ttl_seconds=None):
+def get_tsetmc_json(db, path, ttl_seconds=None, *, instrument_reuse_seconds=None):
     path = path.strip('/')
     if not ALLOWED.fullmatch(path):
         raise ValueError('unsupported TSETMC path')
     ensure_schema(db)
     public_ttl = 30 if path.startswith(LIVE_PATHS) else 15
     max_age = public_ttl if ttl_seconds is None else min(ttl_seconds, public_ttl)
+    if instrument_reuse_seconds is not None and (
+        not path.startswith('Instrument/GetInstrumentInfo/')
+        or not 30 <= instrument_reuse_seconds <= 60
+    ):
+        raise ValueError('metadata reuse is only supported for instrument info, up to 60 seconds')
+
+    def usable(cached, now):
+        if instrument_reuse_seconds is None:
+            return is_fresh(cached, now, max_age)
+        # Use the observation's fetch time, not its short public cache expiry.
+        # A failed refresh retains its true fetch timestamp and won't extend reuse.
+        return cached and (
+            datetime.fromisoformat(cached['fetched_at']) + timedelta(seconds=instrument_reuse_seconds) > now
+        )
+
     cached = cached_response(db, path)
-    if is_fresh(cached, datetime.now(timezone.utc), max_age):
+    if usable(cached, datetime.now(timezone.utc)):
         return json.loads(cached['payload_json']), cached['fetched_at'], 'fresh-cache'
     with refresh_lock(db, path):
         # Another worker (including the API or scheduled job) may have refreshed it.
         cached = cached_response(db, path)
         now = datetime.now(timezone.utc)
-        if is_fresh(cached, now, max_age):
+        if usable(cached, now):
             return json.loads(cached['payload_json']), cached['fetched_at'], 'fresh-cache'
         return refresh_from_upstream(db, path, cached, now, public_ttl)
 

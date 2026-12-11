@@ -132,7 +132,7 @@ export default function Seo() {
     const profitCalculatorPage = normalizedPath === '/investment-fund-profit-calculator'
     const riskMethodologyPage = normalizedPath === '/risk-assessment/methodology'
     const page = activeBlogPost
-      ? { title: `${activeBlogPost.title} | رصد`, description: activeBlogPost.description }
+      ? { title: activeBlogPost.slug === "gold-fund-disadvantages" ? "معایب صندوق سرمایه‌گذاری طلا؛ ۵ ریسک پیش از خرید | رصد" : `${activeBlogPost.title} | رصد`, description: activeBlogPost.description, canonicalPath: ["gold-fund-disadvantages", "how-to-buy-gold-investment-fund"].includes(activeBlogPost.slug) ? `${normalizedPath}/` : undefined }
       : managerPage
       ? { title: 'اطلاعات مدیر صندوق | رصد', description: 'داشبورد دارایی، عملکرد و صندوق‌های تحت مدیریت نهاد مالی.' }
       : fundPage

@@ -69,7 +69,7 @@ function HeroSearch() {
         }}
         className="relative"
       >
-        <Search aria-hidden="true" className="absolute right-4 top-1/2 -translate-y-1/2 text-emerald-300" size={20} />
+        <Search aria-hidden="true" className="rasad-home-search-icon absolute right-4 top-1/2 -translate-y-1/2 text-emerald-300" size={20} />
         <input
           {...search.input}
           value={query}
@@ -78,16 +78,16 @@ function HeroSearch() {
           onBlur={() => window.setTimeout(() => setFocused(false), 150)}
           placeholder={`مثلاً ${suggestions[suggestionIndex] || 'عیار'} را جستجو کنید`}
           aria-label="جستجوی صندوق"
-          className="h-16 w-full rounded-2xl border border-white/15 bg-[#080b10]/90 pr-12 pl-36 text-sm text-white shadow-[0_18px_60px_rgba(0,0,0,0.42)] outline-none backdrop-blur-xl transition placeholder:text-[#9aa3af] focus:border-[#55f991]/70 focus:shadow-[0_0_28px_rgba(85,249,145,0.14)] sm:text-base"
+          className="rasad-home-search-input h-16 w-full rounded-2xl border border-white/15 bg-[#080b10]/90 pr-12 pl-36 text-sm text-white shadow-[0_18px_60px_rgba(0,0,0,0.42)] outline-none backdrop-blur-xl transition placeholder:text-[#9aa3af] focus:border-[#55f991]/70 focus:shadow-[0_0_28px_rgba(85,249,145,0.14)] sm:text-base"
           style={{ fontWeight: 600 }}
         />
         <button
           type="submit"
           disabled={!results.length}
-          className="absolute left-2 top-2 h-12 min-w-28 rounded-xl border border-[#55f991] bg-[#55f991] px-4 text-xs text-[#04110a] shadow-[0_0_18px_rgba(85,249,145,0.32)] transition hover:bg-[#76ffab] hover:shadow-[0_0_24px_rgba(85,249,145,0.46)] disabled:cursor-default disabled:opacity-70 sm:min-w-32 sm:text-sm"
+          className="rasad-home-search-submit absolute left-2 top-2 h-12 min-w-28 rounded-xl border border-[#55f991] bg-[#55f991] px-4 text-xs text-[#04110a] shadow-[0_0_18px_rgba(85,249,145,0.32)] transition hover:bg-[#76ffab] hover:shadow-[0_0_24px_rgba(85,249,145,0.46)] disabled:cursor-default disabled:opacity-70 sm:min-w-32 sm:text-sm"
           style={{ fontWeight: 900 }}
         >
-          یافتن صندوق
+          <span className="hidden sm:inline">یافتن صندوق</span><span className="sm:hidden">یافتن</span>
         </button>
       </form>
 
@@ -119,7 +119,7 @@ function HeroSearch() {
   )
 }
 
-export default function Hero() {
+export default function Hero({ desktopFlow }) {
   const ref = useRef(null)
   const [videoEnabled, setVideoEnabled] = useState(false)
   const { scrollY } = useScroll()
@@ -148,7 +148,7 @@ export default function Hero() {
   }, [])
 
   return (
-    <section ref={ref} className="relative flex min-h-[690px] items-center justify-center overflow-hidden sm:min-h-[760px] lg:min-h-[820px] lg:h-[88svh]">
+    <section ref={ref} className="rasad-home-hero relative flex min-h-[690px] items-center justify-center overflow-hidden sm:min-h-[760px] lg:min-h-[820px] lg:h-[88svh]">
       <div className="absolute inset-0 z-0">
         {videoEnabled ? (
           <video
@@ -197,27 +197,22 @@ export default function Hero() {
         ))}
       </div>
 
-      <motion.div style={{ opacity, y: contentY }} className="relative z-10 mx-auto w-full max-w-7xl px-3 pb-14 pt-20 text-center sm:px-6 sm:pb-20 sm:pt-24">
+      <motion.div style={{ opacity, y: contentY }} className="rasad-home-hero-content relative z-10 mx-auto w-full max-w-7xl px-3 pb-14 pt-20 text-center sm:px-6 sm:pb-20 sm:pt-24">
         <div className="pointer-events-none absolute left-1/2 top-1/2 -z-10 h-[22rem] w-[min(82vw,54rem)] -translate-x-1/2 -translate-y-1/2 rounded-[50%] border border-[#55f991]/10 shadow-[0_0_90px_rgba(85,249,145,0.1)]" />
-        <motion.div
-          initial={{ opacity: 0, y: 16 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.5 }}
-          className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/15 bg-[#080b10]/70 px-4 py-2 text-white/90 backdrop-blur-md"
-        >
-          <span className="h-2 w-2 rounded-full bg-[#55f991] shadow-[0_0_12px_rgba(85,249,145,0.65)]" />
-          <span className="text-xs text-white/90 sm:text-sm" style={{ fontWeight: 700 }}>داده و ابزار تحلیل صندوق‌های سرمایه‌گذاری ایران</span>
-        </motion.div>
-
+        <div className={desktopFlow ? 'rasad-hero-flow-grid' : undefined}>
+          <div className="rasad-hero-flow-search">
         <motion.h1
           initial={{ opacity: 0, y: 24 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.65, delay: 0.08 }}
-          className="hero-title-accent relative mb-7 text-[2.2rem] leading-[1.25] text-white sm:text-5xl lg:whitespace-nowrap lg:text-[clamp(2.55rem,3.55vw,3.55rem)]"
+          className="rasad-home-title hero-title-accent relative mb-7 text-[2.2rem] leading-[1.25] text-white sm:text-5xl lg:whitespace-nowrap lg:text-[clamp(2.55rem,3.55vw,3.55rem)]"
           style={{ fontWeight: 950, textShadow: '0 4px 34px rgba(5,3,12,0.98)' }}
         >
           <span className="text-[#55f991] [text-shadow:0_0_18px_rgba(85,249,145,.38)]">رصد</span> <span className="text-white/45">|</span> صفر تا صد صندوق‌های سرمایه‌گذاری
         </motion.h1>
+        <p className="mx-auto mb-4 max-w-lg text-sm leading-7 text-[#B9C7D9]">
+          اسم یا نماد صندوق را جست‌وجو کنید. اگر هنوز انتخاب نکرده‌اید، صندوق‌های هم‌نوع را از نظر بازده، ریسک و اندازه مقایسه کنید.
+        </p>
 
         <motion.div
           initial={{ opacity: 0, y: 18 }}
@@ -231,15 +226,18 @@ export default function Hero() {
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.5, delay: 0.32 }}
-          className="mt-5 flex flex-col items-center justify-center gap-2.5 sm:flex-row"
+          className="rasad-home-hero-actions mt-5 flex flex-col items-center justify-center gap-2.5 sm:flex-row"
         >
           <Link to="/compare" className="inline-flex h-12 w-48 items-center justify-center gap-2 rounded-xl border border-[#55f991]/45 bg-[#55f991]/10 px-4 text-xs text-[#d8ffe6] backdrop-blur-md transition hover:border-[#55f991]/75 hover:bg-[#55f991]/15 sm:text-sm" style={{ fontWeight: 850 }}>
             <BarChart3 size={17} /> مقایسه صندوق‌ها
           </Link>
           <a href="#funds" className="inline-flex h-12 w-48 items-center justify-center gap-2 rounded-xl border border-white/15 bg-black/20 px-4 text-xs text-[#c7cbd1] backdrop-blur-md transition hover:border-white/30 hover:text-white sm:text-sm" style={{ fontWeight: 800 }}>
-            برترین‌های بازار <ArrowLeft size={16} />
+            برترین بازده‌ها <ArrowLeft size={16} />
           </a>
         </motion.div>
+          </div>
+          {desktopFlow}
+        </div>
       </motion.div>
     </section>
   )

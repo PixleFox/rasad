@@ -1,0 +1,15 @@
+[Unit]
+Description=Prepare the Rasad desktop homepage flow snapshot
+After=network-online.target rasad-leads.service
+[Service]
+Type=oneshot
+User=www-data
+Group=www-data
+ExecStart=/usr/bin/python3 /opt/rasad/refresh-home-flow.py /var/www/html/data/home-flow/latest.json
+TimeoutStartSec=80s
+MemoryMax=96M
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectHome=true
+ProtectSystem=strict
+ReadWritePaths=/var/www/html/data/home-flow

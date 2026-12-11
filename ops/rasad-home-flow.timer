@@ -1,0 +1,9 @@
+[Unit]
+Description=Refresh the Rasad desktop homepage flow snapshot
+[Timer]
+OnBootSec=45s
+OnUnitInactiveSec=60s
+AccuracySec=5s
+Unit=rasad-home-flow.service
+[Install]
+WantedBy=timers.target

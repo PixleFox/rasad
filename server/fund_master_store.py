@@ -246,11 +246,6 @@ def upsert_fund(db, item, observed_day, source='fipiran', authoritative=False, o
             existing = current.get(column)
             if not has_value(existing):
                 updates[column] = proposed
-            elif column == 'trade_method' and proposed == 'Negotiable' and source.startswith('tsetmc'):
-                # An official TSETMC instrument is decisive evidence that the
-                # fund is exchange traded, even when Fipiran still labels it
-                # issuance/redemption.
-                updates[column] = proposed
             elif authoritative and str(existing) != str(proposed):
                 updates[column] = proposed
                 locked.add(column)

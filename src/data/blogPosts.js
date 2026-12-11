@@ -1,7 +1,9 @@
+import additions from './rasadNewArticles.js'
 import { copperExchangePost } from './copperExchangePost.js'
 
 export const blogPosts = [
   copperExchangePost,
+  ...additions,
   {
     "slug": "40-percent-investment-fund",
     "title": "صندوق سرمایه گذاری 40 درصدی",
@@ -3315,6 +3317,7 @@ export const blogPosts = [
       },
       {
         "heading": "معیارهای انتخاب بهترین صندوق طلا در بورس",
+        "link": {"before": "پیش از تصمیم، ", "label": "معایب صندوق سرمایه‌گذاری طلا", "to": "/blog/gold-fund-disadvantages/", "after": " را هم بخوانید."},
         "table": {
           "caption": "پنج معیار اصلی برای مقایسه منصفانه صندوق‌های طلا",
           "headers": [
@@ -4003,7 +4006,7 @@ export const blogPosts = [
         "href": "https://www.investor.gov/introduction-investing/investing-basics/glossary/bond-funds-and-income-funds"
       }
     ],
-    "relatedLinks": [
+    "relatedLinks": [{"label": "لبخند فارابی؛ نمونهٔ صندوق درآمد ثابتِ قابل معامله", "to": "/blog/labkhand-farabi-investment-fund/"},
       {
         "label": "بالاترین سود صندوق درآمد ثابت",
         "to": "/blog/highest-fixed-income-fund-return/"
@@ -10704,7 +10707,7 @@ export const blogPosts = [
         "href": "https://ra100.ir/about"
       }
     ],
-    "relatedLinks": [
+    "relatedLinks": [{"label": "از کدام نوع صندوق شروع کنیم؟", "to": "/blog/what-is-investment-fund-and-types/"},
       {
         "label": "ورود به صفحه اصلی سایت رصد",
         "to": "/"
@@ -13231,7 +13234,7 @@ export const blogPosts = [
         "answer": "خیر. بازدهی مهم است، اما باید همراه با ریسک، نقدشوندگی، اندازه صندوق و سابقه مدیریت بررسی شود."
       }
     ],
-    "relatedLinks": [
+    "relatedLinks": [{"label": "بعد از انتخاب، چطور صندوق بخریم؟", "to": "/blog/how-to-buy-investment-fund/"},
       {
         "label": "سامانه مقایسه صندوق‌ها",
         "to": "/compare"
@@ -13274,6 +13277,7 @@ export const blogPosts = [
       },
       {
         "heading": "چه چیزهایی را باید بررسی کرد؟",
+        "link": {"before": "پیش از تصمیم، ", "label": "ریسک‌های صندوق طلا پیش از خرید", "to": "/blog/gold-fund-disadvantages/", "after": " را هم بخوانید."},
         "list": [
           "حباب یا فاصله قیمت معامله با ارزش خالص دارایی صندوق",
           "حجم معاملات و نقدشوندگی",

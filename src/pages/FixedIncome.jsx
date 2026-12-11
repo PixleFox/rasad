@@ -6,10 +6,14 @@ import FundsTable from '../components/FundsTable'
 import { fixedIncomeColumnParts } from '../components/fundColumns'
 import { useRangeFunds } from '../hooks/useRangeFunds'
 import { ASAMID_LIQUIDATED_ON, ASAMID_REG_NO, NAKHL_REG_NO } from '../lib/fixedIncomeAuditFacts'
-import { splitFixedIncome, enrichFunds, fetchEtfDividendEvent, computeBoardQualityScore, faNum, daysBetween, toMonthlyScheduleLabel, fundIdentityKey, todayISO } from '../lib/fipiran'
+import { splitFixedIncome, enrichFunds, fetchEtfDividendEvent, computeBoardQualityScore, faNum, toMonthlyScheduleLabel, fundIdentityKey, todayISO } from '../lib/fipiran'
 import { currentAnnouncement } from '../lib/bankFixedIncome'
 import bundledDeclaredRateAudit from '../data/verifiedFixedIncomeDeclaredRates.json'
 import FundSummary from '../components/FundSummary'
+import payoutEvidence from '../data/fixedIncomePayoutEvidence.json'
+import fundClassificationAudit from '../data/fixedIncomeFundClassificationAudit.json'
+import { verifiedFundClassification } from '../lib/fixedIncomeFundClassificationAudit.mjs'
+import { payoutConfirmed, fixedIncomePeriod } from '../lib/fixedIncomePeriod.mjs'
 
 const TABS = [
   { id: 'all',                  label: 'همه صندوق‌ها',       badge: 'نمایش همه ساختارها' },
@@ -21,17 +25,13 @@ const TABS = [
 
 const RELATED_LINKS = [
   { to: '/blog/which-investment-fund-pays-more/', label: 'کدام صندوق سرمایه گذاری سود بیشتری میدهد' },
+  { to: '/blog/toranj-soudmand-investment-fund/', label: 'راهنمای صندوق ترنج سودمند' },
   { to: '/best-monthly-dividend-fixed-income-funds/', label: 'بهترین صندوق های درآمد ثابت با پرداخت سود ماهیانه' },
   { to: '/investment-fund-profit-calculator/', label: 'محاسبه آنلاین سود صندوق سرمایه گذاری' },
   { to: '/blog/what-is-fixed-income-fund/', label: 'صندوق ثابت چیست؟ راهنمای کامل صندوق درآمد ثابت' },
   { to: '/blog/highest-fixed-income-fund-return/', label: 'بالاترین سود صندوق درآمد ثابت؛ رتبه امروز را چطور بخوانیم؟' },
   { to: '/highest-bank-investment-fund-return/', label: 'بالاترین سود صندوق سرمایه گذاری بانکها' },
 ]
-
-function annualizedYtm(rangeReturn, dayCount) {
-  if (!Number.isFinite(rangeReturn) || !Number.isFinite(dayCount) || dayCount <= 0 || rangeReturn <= -100) return null
-  return (Math.pow(1 + rangeReturn / 100, 365 / dayCount) - 1) * 100
-}
 
 const percentCell = (value) => {
   if (!Number.isFinite(value)) return <span className="text-text-muted/40 text-xs">—</span>
@@ -183,10 +183,10 @@ function buildColumns(tab) {
     c.name,
     ...(!issuance ? [c.symbol] : []),
     c.size,
-    ...(!dividend ? [c.return] : []),
+    ...(!dividend ? [{ ...c.return, render: (fund) => <span title={fund.periodTitle}>{c.return.render(fund)}</span> }] : []),
     ...(tab === 'etfDividend' || !dividend ? [c.ytm] : []),
     ...(tab === 'issuanceDividend' ? [oneYearReturnColumn] : []),
-    c.dailyAverageRate,
+    { ...c.dailyAverageRate, label: 'میانگین نرخ روزانه' },
     ...(tab === 'etfDividend' ? [{
       key: 'dividendDate',
       label: 'زمان تقسیم سود',
@@ -266,11 +266,17 @@ export default function FixedIncome() {
     }
   }, [endISO])
 
+  const classifiedFunds = useMemo(() => funds.map((fund) => {
+    if (fund.type !== 4) return fund
+    const initial = String(fund.regNo) === NAKHL_REG_NO || payoutConfirmed(fund, payoutEvidence)
+      ? { ...fund, dividendDays: fund.dividendDays || 1 } : fund
+    return verifiedFundClassification(initial, fundIdentityKey(initial), fundClassificationAudit)
+  }), [funds])
   const fixedIncomeEtfs = useMemo(
-    () => funds.filter((fund) => fund.type === 4 && fund.isETF && fund.insCode),
-    [funds]
+    () => classifiedFunds.filter((fund) => fund.type === 4 && fund.isETF && fund.insCode),
+    [classifiedFunds]
   )
-  const dividendEtfs = useMemo(() => fixedIncomeEtfs.filter((fund) => fund.dividendDays > 0 || String(fund.regNo) === NAKHL_REG_NO), [fixedIncomeEtfs])
+  const dividendEtfs = useMemo(() => fixedIncomeEtfs.filter((fund) => fund.dividendDays > 0), [fixedIncomeEtfs])
 
   useEffect(() => {
     if (!fixedIncomeEtfs.length) {
@@ -322,9 +328,8 @@ export default function FixedIncome() {
   }, [dividendEtfs, endISO])
 
   const groups = useMemo(() => {
-    const activeAtEnd = funds
+    const activeAtEnd = classifiedFunds
       .filter((fund) => String(fund.regNo) !== ASAMID_REG_NO || endISO < ASAMID_LIQUIDATED_ON)
-      .map((fund) => String(fund.regNo) === NAKHL_REG_NO ? { ...fund, dividendDays: 1 } : fund)
     const split = splitFixedIncome(activeAtEnd)
     const auditDay = todayISO()
     const addDeclaredAndYtm = (rows, checkFreshness = false) => enrichFunds(rows, endDate || endISO).map((fund) => {
@@ -334,7 +339,7 @@ export default function FixedIncome() {
       const declared = checkFreshness
         ? (announced ? [announced.rate, announced.source, announced.note, announced.checkedAt] : null)
         : record
-      const dayCount = fund.rangeDayCount || daysBetween(startDate || startISO, endDate || endISO)
+      const period = fixedIncomePeriod(fund, startISO, endISO)
       const dailyRate = dailyRates[fundIdentityKey(fund)]
       return {
         ...fund,
@@ -342,7 +347,9 @@ export default function FixedIncome() {
         declaredRateSource: declared?.[1] ?? null,
         declaredRateNote: declared?.[2] ?? null,
         declaredRateUpdatedAt: declared ? declared[3] || declaredRateAudit.checkedAt : null,
-        ytmReturn: annualizedYtm(fund.rangeReturn, dayCount),
+        rangeReturn: period.value,
+        ytmReturn: period.annualized,
+        periodTitle: period.title,
         dailyAverageRate: dailyRate?.averageDailyRate ?? null,
         dailyAverageRateStartDate: dailyRate?.startDate ?? null,
         dailyAverageRateEndDate: dailyRate?.endDate ?? null,
@@ -365,7 +372,7 @@ export default function FixedIncome() {
       ...grouped,
       all: Object.values(grouped).flat(),
     }
-  }, [funds, startDate, endDate, startISO, endISO, qData, dividendData, dailyRates, dailyRatesLoading, declaredRateAudit])
+  }, [classifiedFunds, startDate, endDate, startISO, endISO, qData, dividendData, dailyRates, dailyRatesLoading, declaredRateAudit])
 
   const rows = groups[tab]
   const getTabCount = (id) => groups[id]?.length ?? 0
@@ -441,6 +448,7 @@ export default function FixedIncome() {
           rows={rows}
           defaultSortKey={tab === 'all' ? 'size' : 'score'}
           minWidth={1080}
+          containTable
           loading={activeLoading}
           error={error}
           onRetry={() => setStartISO((d) => d)}
@@ -452,7 +460,7 @@ export default function FixedIncome() {
       </motion.div>
 
       <p className="text-center text-text-muted text-xs font-dana mt-5 leading-relaxed" style={{ fontWeight: 600 }}>
-        نرخ اعلامی از اطلاعیه صندوق، مدیر آن یا گزارش مستند نرخ اعلامی مدیران گرفته شده است و بازده تضمینی نیست. برای دیدن منبع روی عدد کلیک کنید؛ خانه خالی یعنی نرخ قابل‌تأیید پیدا نشده است. · میانگین نرخ روزانه از ۵ روز کاری اخیر محاسبه می‌شود؛ TSE منبع اصلی ETFها و فیپیران منبع جایگزین است · بازده ETFها از آخرین قیمت معامله تاریخی بازار و بازده صندوق‌های صدور/ابطالی از NAV ابطال محاسبه می‌شود · ذخیره صندوق = (قیمت آماری − قیمت ابطال) × تعداد واحد
+        نرخ اعلامی از اطلاعیه صندوق، مدیر آن یا گزارش مستند نرخ اعلامی مدیران گرفته شده است و بازده تضمینی نیست. برای دیدن منبع روی عدد کلیک کنید؛ خانه خالی یعنی نرخ قابل‌تأیید پیدا نشده است. · نرخ روزانهٔ صندوق بورسی از قیمت‌های تی‌اس‌ای و نرخ صندوق صدور و ابطالی از گزارش‌های تاریخ‌دار فیپیران محاسبه می‌شود؛ دادهٔ ناکافی خط تیره است. بازده مبتنی بر NAV بدون احتساب پرداخت نقدی، بازده کل صندوق سودپرداز نیست. · ذخیره صندوق = (قیمت آماری − قیمت ابطال) × تعداد واحد
       </p>
 
       <section className="mt-10 border-t border-white/[0.07] pt-7" aria-labelledby="fixed-income-related-title">

@@ -1,4 +1,5 @@
 import { Fragment, useMemo, useState } from 'react'
+import ArticleCommentModeration from '../components/ArticleCommentModeration'
 import { ClipboardCheck, Download, LockKeyhole, LogIn, Phone } from 'lucide-react'
 
 const PAGE_LABELS = {
@@ -31,6 +32,7 @@ export default function AdminLeads() {
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
   const [loggedIn, setLoggedIn] = useState(false)
+  const [authorization, setAuthorization] = useState('')
 
   const login = async (event) => {
     event.preventDefault()
@@ -48,6 +50,8 @@ export default function AdminLeads() {
       setRows(leadPayload.rows || [])
       setExportEvents(leadPayload.events || [])
       setAssessments((await riskResponse.json()).rows || [])
+      setAuthorization(headers.Authorization)
+      setCredentials((current) => ({ ...current, password: '' }))
       setLoggedIn(true)
     } catch (err) {
       setError(err.message)
@@ -77,7 +81,7 @@ export default function AdminLeads() {
   return (
     <main className="min-h-screen px-4 pb-20 pt-24">
       <div className="mx-auto max-w-5xl">
-        <div className="mb-6 flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-lg bg-neon-cyan/10 text-neon-cyan">{tab === 'phones' ? <Phone size={21} /> : <ClipboardCheck size={21} />}</span><div><h1 className="text-2xl text-white" style={{ fontWeight: 900 }}>داده‌های کاربران</h1><p className="text-xs text-text-muted">خروجی‌ها و آزمون‌های ریسک‌پذیری</p></div></div>
+        <div className="mb-6 flex items-center gap-3"><span className="grid h-11 w-11 place-items-center rounded-lg bg-neon-cyan/10 text-neon-cyan">{tab === 'phones' ? <Phone size={21} /> : <ClipboardCheck size={21} />}</span><div><h1 className="text-2xl text-white" style={{ fontWeight: 900 }}>داده‌های کاربران</h1><p className="text-xs text-text-muted">خروجی‌ها، آزمون‌های ریسک‌پذیری و دیدگاه‌ها</p></div></div>
         {!loggedIn ? (
           <form onSubmit={login} className="max-w-sm rounded-xl border border-neon-cyan/10 bg-surface/50 p-5">
             <div className="mb-4 flex items-center gap-2 text-sm text-text-muted"><LockKeyhole size={17} />ورود مدیر</div>
@@ -88,8 +92,8 @@ export default function AdminLeads() {
           </form>
         ) : (
           <div className="overflow-hidden rounded-xl border border-neon-cyan/10 bg-surface/40">
-            <div className="flex flex-col gap-3 border-b border-neon-cyan/10 p-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex gap-1 rounded-lg bg-space/70 p-1"><button onClick={() => setTab('phones')} className={`rounded-md px-3 py-2 text-xs ${tab === 'phones' ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-text-muted'}`}>خروجی‌های اکسل ({rows.length})</button><button onClick={() => setTab('risk')} className={`rounded-md px-3 py-2 text-xs ${tab === 'risk' ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-text-muted'}`}>آزمون ریسک ({assessments.length})</button></div><button onClick={exportCsv} className="flex items-center justify-center gap-2 rounded-lg bg-neon-green/10 px-3 py-2 text-xs text-neon-green"><Download size={15} />خروجی اکسل</button></div>
-            {tab === 'phones' ? (
+            <div className="flex flex-col gap-3 border-b border-neon-cyan/10 p-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex flex-wrap gap-1 rounded-lg bg-space/70 p-1"><button onClick={() => setTab('phones')} className={`rounded-md px-3 py-2 text-xs ${tab === 'phones' ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-text-muted'}`}>خروجی‌های اکسل ({rows.length})</button><button onClick={() => setTab('risk')} className={`rounded-md px-3 py-2 text-xs ${tab === 'risk' ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-text-muted'}`}>آزمون ریسک ({assessments.length})</button><button type="button" onClick={() => setTab('comments')} className={`rounded-md px-3 py-2 text-xs ${tab === 'comments' ? 'bg-neon-cyan/15 text-neon-cyan' : 'text-text-muted'}`}>دیدگاه‌ها</button></div>{tab !== 'comments' && <button onClick={exportCsv} className="flex items-center justify-center gap-2 rounded-lg bg-neon-green/10 px-3 py-2 text-xs text-neon-green"><Download size={15} />خروجی اکسل</button>}</div>
+            {tab === 'comments' ? <ArticleCommentModeration authorization={authorization} /> : tab === 'phones' ? (
               <div className="overflow-x-auto"><table className="w-full min-w-[900px] text-sm"><thead className="text-text-muted"><tr><th className="p-3 text-right">شماره موبایل</th><th>تعداد خروجی</th><th className="text-right">آخرین مبدا خروجی</th><th>تاریخ ثبت</th><th>آخرین خروجی</th><th>جزئیات</th></tr></thead><tbody>{rows.map((row) => {
                 const phoneEvents = eventsByPhone[row.phone] || []
                 const latest = phoneEvents[0]

@@ -13,11 +13,12 @@ from urllib.parse import parse_qs, urlparse
 
 from db import connect as database_connect
 import b2b_api
+import article_comments
 from http_transfer import prepare_json
 from manager_catalog import CATALOG as MANAGER_CATALOG, annotate_payload as annotate_manager_payload
 
 from fipiran_store import compare_snapshot, fipiran_redemption_observations, fund_catalog_health, overlay_current_snapshot, read_compare_cache, write_compare_cache
-from fund_views import detail_payload, light_payload, monthly_dividend_fixed_income_payload, prior_start, rankings_payload
+from fund_views import detail_payload, light_payload, monthly_dividend_fixed_income_payload, prior_start, public_fund_payload, rankings_payload
 from fixed_income_rates import calculate_fixed_income_daily_rates, calculate_fixed_income_market_returns
 from fund_flow_history import calculate_category_flow_history, calculate_fund_flow_history
 from gold_portfolio_store import ensure_schema as ensure_gold_portfolio_schema, latest_payload as latest_gold_portfolio_payload
@@ -52,9 +53,9 @@ TSETMC_BATCH_TTL_SECONDS = 20
 SCHEMA_READY = False
 SCHEMA_LOCK = threading.Lock()
 COMPARE_DTO_FIELDS = (
-    'regNo', 'name', 'fundType', 'typeOfInvest', 'fundSize', 'netAsset',
+    'regNo', 'name', '_rasadRegisteredName', 'fundType', 'typeOfInvest', 'fundSize', 'netAsset',
     'initiationDate', 'annualEfficiency', 'statisticalNav', 'cancelNav',
-    'issueNav', 'investedUnits', 'websiteAddress', 'manager', 'stock', 'bond',
+    'issueNav', 'investedUnits', 'websiteAddress', 'manager', 'stock', 'bond', 'lifecycle',
     'other', 'cash', 'deposit', 'dividendIntervalPeriod', 'smallSymbolName',
     'insCode', '_rasadDataDate', '_rasadIdentityKey', '_rasadFirstSeen',
     '_rasadLastSeen', '_rasadIdentitySource',
@@ -74,7 +75,7 @@ def compact_compare_payload(payload_json, fund_type=None):
     if fund_type is not None:
         payload['items'] = [item for item in payload.get('items', [])
                             if str(item.get('fundType')) == str(fund_type)]
-    payload = annotate_manager_payload(payload)
+    payload = public_fund_payload(annotate_manager_payload(payload))
     items = payload.get('items') or []
     payload['items'] = [
         {key: item[key] for key in COMPARE_DTO_FIELDS if key in item}
@@ -243,6 +244,7 @@ def connect():
       CREATE INDEX IF NOT EXISTS ime_gold_prices_contract_fetched_idx
         ON ime_gold_prices(contract_code, fetched_at DESC);
         ''')
+        article_comments.ensure_schema(db)
         ensure_gold_portfolio_schema(db)
         ensure_inflation_schema(db)
         ensure_market_benchmark_schema(db)
@@ -281,7 +283,7 @@ class Handler(BaseHTTPRequestHandler):
         if compact:
             payload_json = compact_compare_payload(payload_json, fund_type)
         else:
-            payload_json = json.dumps(annotate_manager_payload(json.loads(payload_json)), ensure_ascii=False, separators=(',', ':'))
+            payload_json = json.dumps(public_fund_payload(annotate_manager_payload(json.loads(payload_json))), ensure_ascii=False, separators=(',', ':'))
         self.send_json_bytes(
             200,
             payload_json.encode(),
@@ -294,6 +296,9 @@ class Handler(BaseHTTPRequestHandler):
         return bool(ADMIN_PASSWORD) and self.headers.get('Authorization') == f'Basic {expected}'
 
     def do_POST(self):
+        parsed = urlparse(self.path)
+        if parsed.path in (article_comments.PUBLIC, article_comments.MODERATE):
+            return article_comments.handle(self, parsed.path, {}, 'POST', connect)
         if self.path.startswith(b2b_api.PATH):
             return b2b_api.handle(self, urlparse(self.path).path)
         if self.path == '/api/tsetmc/batch':
@@ -351,6 +356,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         parsed = urlparse(self.path)
+        if parsed.path in (article_comments.PUBLIC, article_comments.ADMIN):
+            return article_comments.handle(self, parsed.path, parse_qs(parsed.query), 'GET', connect)
         if parsed.path.startswith(b2b_api.PATH):
             return b2b_api.handle(self, parsed.path)
         if parsed.path.startswith('/api/tsetmc/'):

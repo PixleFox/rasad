@@ -518,6 +518,11 @@ export default function GoldFundBubble() {
           </div>
         </section>
 
+        <p className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
+          <Link to="/blog/gold-fund-disadvantages/" className="text-neon-cyan hover:text-white">ریسک‌های خرید صندوق طلا</Link>
+          <Link to="/blog/how-to-buy-gold-investment-fund/" className="text-neon-cyan hover:text-white">راهنمای ثبت سفارش صندوق طلا</Link>
+        </p>
+
         <section id="gold-bubble-guide" className="mt-10 overflow-hidden rounded-3xl border border-white/[0.08] bg-[#0c131d]" aria-labelledby="gold-bubble-guide-title">
           <div className="border-b border-white/[0.07] px-5 py-7 sm:px-7">
             <p className="text-[0.68rem] text-amber-200">راهنمای جامع و کاربردی</p>
