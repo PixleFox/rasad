@@ -1,7 +1,9 @@
 import additions from './rasadNewArticles.js'
 import { copperExchangePost } from './copperExchangePost.js'
+import productionArticles from './productionArticles.js'
 
 export const blogPosts = [
+  ...productionArticles,
   copperExchangePost,
   ...additions,
   {
