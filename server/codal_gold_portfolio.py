@@ -308,11 +308,12 @@ def extract_excel_download_url(
     preferred_label: str | None = None,
     require_preferred: bool = False,
     attachment_index: int = 0,
+    require_unique: bool = False,
 ) -> str:
     rows = re.findall(r'<tr\b[^>]*>.*?</tr>', attachment_html, flags=re.I | re.S)
     excel_rows = [row for row in rows if re.search(r'(?:xls|xlsx)\.gif', row, flags=re.I)]
     preferred = normalize_text(preferred_label)
-    ordered_rows = list(excel_rows or rows)
+    ordered_rows = list(excel_rows if require_unique else (excel_rows or rows))
     if preferred:
         preferred_rows = [
             row for row in ordered_rows
@@ -320,7 +321,7 @@ def extract_excel_download_url(
         ]
         if require_preferred and not preferred_rows:
             raise CodalPortfolioError(f'پیوست Excel با برچسب «{preferred_label}» پیدا نشد')
-        ordered_rows = preferred_rows + [row for row in ordered_rows if row not in preferred_rows]
+        ordered_rows = preferred_rows if require_preferred else preferred_rows + [row for row in ordered_rows if row not in preferred_rows]
     matched_urls = []
     for row in ordered_rows:
         match = re.search(r"window\.open\(&#39;([^']+?)&#39;\)", row, flags=re.I)
@@ -329,6 +330,11 @@ def extract_excel_download_url(
         if match:
             relative = html.unescape(match.group(1))
             matched_urls.append(urllib.parse.urljoin(f'{CODAL_BASE_URL}/Reports/', relative))
+    if require_unique:
+        matched_urls = list(dict.fromkeys(matched_urls))
+        if not preferred or not require_preferred or attachment_index != 0 or len(matched_urls) != 1:
+            raise CodalPortfolioError(f'هویت پیوست Excel برای «{preferred_label}» یکتا و قابل تأیید نیست')
+        return matched_urls[0]
     if matched_urls:
         return matched_urls[min(max(0, int(attachment_index)), len(matched_urls) - 1)]
     raise CodalPortfolioError('فایل Excel در صفحه پیوست کدال پیدا نشد')
@@ -340,6 +346,7 @@ def download_report_workbook(
     preferred_label: str | None = None,
     require_preferred: bool = False,
     attachment_index: int = 0,
+    require_unique: bool = False,
 ) -> dict[str, Any]:
     attachment_page_url = urllib.parse.urljoin(CODAL_BASE_URL, report['AttachmentUrl'])
     raw_html, _ = _request_bytes(attachment_page_url)
@@ -348,6 +355,7 @@ def download_report_workbook(
         preferred_label=preferred_label,
         require_preferred=require_preferred,
         attachment_index=attachment_index,
+        require_unique=require_unique,
     )
     workbook_bytes, headers = _request_bytes(download_url)
     destination.parent.mkdir(parents=True, exist_ok=True)
@@ -851,6 +859,7 @@ def collect_fund(
             preferred_label=fund.get('attachmentLabel') or symbol or codal_symbol,
             require_preferred=bool(fund.get('requireAttachmentLabel')),
             attachment_index=int(fund.get('attachmentIndex') or 0),
+            require_unique=bool(fund.get('requireUniqueAttachment')),
         )
         extracted = validate_fund_workbook(fund, extract_portfolio(raw_path, fund.get('assetKind') or 'gold'))
         result.update({
@@ -872,6 +881,7 @@ def collect_fund(
             'sourceUrl': urllib.parse.urljoin(CODAL_BASE_URL, report.get('Url') or report.get('AttachmentUrl')),
             'attachmentPageUrl': download['attachmentPageUrl'],
             'downloadUrl': download['downloadUrl'],
+            'verifiedAttachmentLabel': normalize_text(fund.get('attachmentLabel')) if fund.get('requireUniqueAttachment') and fund.get('requireAttachmentLabel') else None,
             'rawFile': str(raw_path),
             'sha256': download['sha256'],
             'sizeBytes': download['sizeBytes'],

@@ -1,0 +1,8 @@
+SHELL=/bin/sh
+PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+MAILTO=""
+RASAD_DATABASE_URL=postgresql:///rasad
+
+# 18:08 Tehran on ordinary exchange session days; captures NAV announced shortly after 18:00.
+# This is a single bounded pass over active commodity ETFs, never a full-market fetch.
+38 14 * * 0-3,6 www-data /usr/bin/flock -n /run/lock/rasad-commodity-close.lock /usr/bin/python3 /opt/rasad/refresh_commodity_bubble_close.py >> /var/lib/rasad/gold-portfolios/tsetmc-close.log 2>&1

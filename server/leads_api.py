@@ -32,6 +32,7 @@ from inflation_store import ensure_schema as ensure_inflation_schema, latest_pay
 from market_benchmark_store import ensure_schema as ensure_market_benchmark_schema, latest_payload as latest_market_benchmark_payload, range_payload as market_benchmark_range_payload
 from data_pipeline import health_payload as data_health_payload
 from source_gateway import get_tsetmc_json
+from commodity_bubble_quotes import read_observations as read_commodity_bubble_observations
 from market_hours import TEHRAN, market_is_open
 
 DB_PATH = os.getenv('RASAD_DB_PATH', '/var/lib/rasad/leads.db')
@@ -612,6 +613,13 @@ class Handler(BaseHTTPRequestHandler):
             ins_codes = list(dict.fromkeys(part.strip() for part in ins_codes_raw.split(',') if part.strip()))[:400]
             if not ins_codes or any(not re.fullmatch(r'\d{5,32}', code) for code in ins_codes):
                 return self.send_json(400, {'error': 'invalid insCodes'})
+            if query.get('view') == ['bubble']:
+                try:
+                    with connect() as db:
+                        observations = read_commodity_bubble_observations(db, ins_codes)
+                except Exception:
+                    return self.send_json(503, {'error': 'dated fund bubble observations unavailable'}, 'no-store')
+                return self.send_json(200, {'observations': observations}, 'public, max-age=10')
             placeholders = ','.join('?' for _ in ins_codes)
             with connect() as db:
                 rows = db.execute(
@@ -787,6 +795,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(400, {'error': 'invalid date'})
         try:
             requested_date = datetime.strptime(requested_day, '%Y-%m-%d').date()
+            today = datetime.now(TEHRAN).date()
+            if requested_date > today + timedelta(days=1):
+                return self.send_json(400, {'error': 'invalid date'})
             if query.get('view') == ['fipiran-nav']:
                 return self.send_json(200, {
                     'source': 'fipiran', 'date': requested_day,
@@ -794,46 +805,56 @@ class Handler(BaseHTTPRequestHandler):
                 }, 'public, max-age=60')
             cached = read_compare_cache(requested_day)
             if cached:
-                # Materialized snapshots are rebuilt by ingestion; keep the
-                # production OOM fix and overlay current observations only.
+                # Current observations may only be applied to the current day.
                 payload = overlay_current_snapshot(json.loads(cached['payloadJson']), requested_day)
                 return self.send_compare_payload(
                     json.dumps(payload, ensure_ascii=False, separators=(',', ':')),
                     'hit' if cached['fresh'] else 'stale', compact, fund_type,
                 )
-            if query.get('source') == ['stored']:
-                # Interactive date changes must not wait for external backfills.
-                interval = 5 if requested_date >= datetime.now(TEHRAN).date() else 120
+            stored_only = query.get('source') == ['stored']
+            if stored_only or compact:
+                # Interactive requests use the persisted as-of observations first.
+                # Upstream fetches for one date must not block date changes.
+                interval = 5 if requested_date >= today else 120
                 with STORED_COMPARE_LOCKS[hash(requested_day) % len(STORED_COMPARE_LOCKS)]:
                     payload_json = stored_compare_json(requested_day, int(time.monotonic() // interval))
-                if payload_json is None:
+                if payload_json is not None:
+                    return self.send_compare_payload(payload_json, 'stored', compact, fund_type)
+                if stored_only:
                     return self.send_json(404, {'error': 'no stored fund data for this date'})
-                return self.send_compare_payload(payload_json, 'stored', compact, fund_type)
-            one_year_ago = datetime.now().date() - timedelta(days=365)
-            if requested_date >= one_year_ago:
+
+            # Keep the existing noninteractive response contract.
+            if not compact and requested_date >= datetime.now().date() - timedelta(days=365):
                 payload = compare_snapshot(requested_day)
                 return self.send_compare_payload(write_compare_cache(requested_day, payload), 'miss', compact, fund_type)
 
-            # Historical source reads can exceed the reverse proxy timeout. Run
-            # them once in the background and let the browser poll this endpoint.
+            # Cold archive requests share a bounded pool and one job per date.
+            # Save the result as soon as the job finishes even if the user leaves.
+            def materialize():
+                return write_compare_cache(requested_day, compare_snapshot(requested_day))
+
             with HISTORICAL_JOBS_LOCK:
                 job = HISTORICAL_JOBS.get(requested_day)
                 if job is None:
-                    job = HISTORICAL_EXECUTOR.submit(compare_snapshot, requested_day)
-                    HISTORICAL_JOBS[requested_day] = job
-            if not job.done():
+                    for day, prior_job in list(HISTORICAL_JOBS.items()):
+                        if prior_job.done():
+                            HISTORICAL_JOBS.pop(day, None)
+                    if len(HISTORICAL_JOBS) < 6:
+                        job = HISTORICAL_EXECUTOR.submit(materialize)
+                        HISTORICAL_JOBS[requested_day] = job
+            if job is None or not job.done():
                 return self.send_json(202, {'status': 'loading', 'date': requested_day})
             try:
                 result = job.result()
-            except Exception:
+            finally:
                 with HISTORICAL_JOBS_LOCK:
-                    HISTORICAL_JOBS.pop(requested_day, None)
-                raise
-            self.send_compare_payload(write_compare_cache(requested_day, result), 'miss', compact, fund_type)
+                    if HISTORICAL_JOBS.get(requested_day) is job:
+                        HISTORICAL_JOBS.pop(requested_day, None)
+            return self.send_compare_payload(result, 'miss', compact, fund_type)
         except ValueError:
-            self.send_json(400, {'error': 'invalid date'})
+            return self.send_json(400, {'error': 'invalid date'})
         except Exception:
-            self.send_json(503, {'error': 'fund data temporarily unavailable'})
+            return self.send_json(503, {'error': 'fund data temporarily unavailable'})
 
     def materialized_compare(self, requested_day):
         cached = read_compare_cache(requested_day)

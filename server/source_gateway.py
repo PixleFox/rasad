@@ -2,6 +2,7 @@
 """Server-side, persisted gateway for whitelisted TSETMC reads."""
 
 import json
+import math
 import re
 import ssl
 import threading
@@ -112,6 +113,40 @@ def get_tsetmc_json(db, path, ttl_seconds=None, *, instrument_reuse_seconds=None
         return refresh_from_upstream(db, path, cached, now, public_ttl)
 
 
+def validate_live_quote_payload(path, payload):
+    # A valid HTTP status can carry an empty or incomplete TSETMC response.
+    # Never overwrite last-known-good price/NAV observations with that object.
+    if path.startswith('ClosingPrice/GetClosingPriceInfo/'):
+        field, dates, values = 'closingPriceInfo', ('finalLastDate', 'dEven'), ('pDrCotVal', 'pClosing')
+    elif path.startswith('Fund/GetETFByInsCode/'):
+        field, dates, values = 'etf', ('deven', 'dEven'), ('pRedTran',)
+    else:
+        return
+    item = payload.get(field) if isinstance(payload, dict) else None
+    if not isinstance(item, dict):
+        raise ValueError(f'incomplete TSETMC payload for {field}')
+
+    def day(value):
+        try:
+            raw = str(value or '')
+            datetime.strptime(raw, '%Y%m%d')
+            return bool(re.fullmatch(r'20\d{6}', raw))
+        except (ValueError, TypeError):
+            return False
+
+    def positive(value):
+        try:
+            n = float(value)
+            return not isinstance(value, bool) and math.isfinite(n) and n > 0
+        except (ValueError, TypeError):
+            return False
+
+    if not any(day(item.get(k)) for k in dates) or not any(positive(item.get(k)) for k in values):
+        raise ValueError(f'incomplete TSETMC quote values for {field}')
+    if field == 'etf' and str(item.get('insCode') or '') not in ('', path.rsplit('/', 1)[-1]):
+        raise ValueError('ETF quote identity mismatch')
+
+
 def refresh_from_upstream(db, path, cached, now, ttl_seconds):
     request = urllib.request.Request(
         BASE_URL + path,
@@ -120,6 +155,7 @@ def refresh_from_upstream(db, path, cached, now, ttl_seconds):
     try:
         with urllib.request.urlopen(request, timeout=10, context=ssl.create_default_context()) as response:
             payload = read_json_response(response)
+        validate_live_quote_payload(path, payload)
         fetched_at = now.isoformat()
         expires_at = (now + timedelta(seconds=ttl_seconds)).isoformat()
         db.execute('''
@@ -132,5 +168,7 @@ def refresh_from_upstream(db, path, cached, now, ttl_seconds):
         return payload, fetched_at, 'upstream'
     except Exception:
         if cached:
-            return json.loads(cached['payload_json']), cached['fetched_at'], 'stale-cache'
+            prior = json.loads(cached['payload_json'])
+            validate_live_quote_payload(path, prior)
+            return prior, cached['fetched_at'], 'stale-cache'
         raise

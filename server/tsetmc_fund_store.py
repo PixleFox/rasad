@@ -56,6 +56,11 @@ def ensure_schema(db):
       );
       CREATE INDEX IF NOT EXISTS fund_tsetmc_latest_aum_date_idx
         ON fund_tsetmc_latest(aum_date DESC);
+      CREATE TABLE IF NOT EXISTS fund_tsetmc_whole_aum (
+        reg_no TEXT NOT NULL, report_date TEXT NOT NULL,
+        net_asset_rial DOUBLE PRECISION NOT NULL, fetched_at TEXT NOT NULL,
+        PRIMARY KEY(reg_no, report_date)
+      );
       CREATE TABLE IF NOT EXISTS fund_tsetmc_daily (
         fund_id TEXT NOT NULL REFERENCES fund_master(fund_id) ON DELETE CASCADE,
         observation_date TEXT NOT NULL,
@@ -200,6 +205,19 @@ def observations_for_date(db, requested):
             AND (units_date IS NULL OR units_date <= ?)
         ''', (requested_day, requested_day, requested_day)).fetchall()
     }
+    whole_rows = db.execute('''
+      SELECT f.fund_id, a.report_date, a.net_asset_rial
+      FROM fund_tsetmc_whole_aum a
+      JOIN (SELECT reg_no,MAX(report_date) AS report_date FROM fund_tsetmc_whole_aum
+            WHERE report_date <= ? GROUP BY reg_no) picked
+        ON picked.reg_no=a.reg_no AND picked.report_date=a.report_date
+      JOIN fund_master f ON f.reg_no=a.reg_no AND f.fund_type=22 AND f.status='active'
+    ''', (requested_day,)).fetchall()
+    for row in whole_rows:
+        latest.setdefault(row['fund_id'], {}).update({
+            'whole_aum_rial': row['net_asset_rial'],
+            'whole_aum_date': row['report_date'],
+        })
     return daily, latest
 
 
@@ -290,11 +308,17 @@ def overlay_tsetmc(items_by_id, daily, latest, requested):
         # A leveraged fund has ordinary and premium unit classes. TSETMC's
         # instrument-level units cover only the traded premium class, so
         # units * NAV is not the total fund AUM. Keep Fipiran's whole-fund AUM.
-        if is_leveraged and fallback_aum:
+        whole_aum = positive(tse_latest.get('whole_aum_rial'))
+        whole_date = aum_day(tse_latest.get('whole_aum_date'), requested_day)
+        if is_leveraged and whole_aum and whole_date:
+            item['fundSize'] = item['netAsset'] = whole_aum
+            item['_rasadAumSource'] = 'tsetmc-fund-catalog'
+            item['_rasadAumDate'] = whole_date
+        elif is_leveraged and fallback_aum:
             item['fundSize'] = fallback_aum
             item['netAsset'] = fallback_aum
             item['_rasadAumSource'] = 'fipiran-total-leveraged'
-            item['_rasadAumDate'] = item.get('_rasadDataDate')
+            item['_rasadAumDate'] = aum_day(item.get('_rasadAumDate') or item.get('date'), requested_day)
         elif aum and not is_leveraged:
             item['fundSize'] = aum
             item['netAsset'] = aum

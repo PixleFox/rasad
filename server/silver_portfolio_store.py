@@ -43,7 +43,7 @@ def _silver_pct(result):
     return float(value) if isinstance(value, (int, float)) else None
 
 
-def store_payload(db_path: str | Path, payload: dict) -> dict[str, int]:
+def store_payload(db_path: str | Path, payload: dict, *, replace_snapshot: bool = True) -> dict[str, int]:
     path = Path(db_path)
     path.parent.mkdir(parents=True, exist_ok=True)
     stored_at = datetime.now(timezone.utc).isoformat()
@@ -54,8 +54,9 @@ def store_payload(db_path: str | Path, payload: dict) -> dict[str, int]:
             str(row.get('requestedReportEndDate') or payload.get('reportEndDate') or '').strip()
             for row in results
         } - {''}
-        for requested_date in requested_dates:
-            db.execute('DELETE FROM silver_portfolio_snapshots WHERE requested_report_end_date=?', (requested_date,))
+        if replace_snapshot:
+            for requested_date in requested_dates:
+                db.execute('DELETE FROM silver_portfolio_snapshots WHERE requested_report_end_date=?', (requested_date,))
         inserted = 0
         for row in results:
             fund_id = str(row.get('fundId') or '').strip()

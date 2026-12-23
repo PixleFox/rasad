@@ -54,6 +54,20 @@ def fetch_tgju_usd():
     return fetch_tgju_profile('USD', 'price_dollar_rl', 'دلار', 'تومان', 10)
 
 
+def tgju_quote_clock(raw):
+    # This row often contains only a clock. A human-readable source clock does
+    # not establish that it belongs to the collector's current date.
+    page = raw.decode('utf-8', errors='replace').translate(str.maketrans(
+        '۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩', '01234567890123456789'))
+    row = re.search(r'زمان ثبت آخرین نرخ\s*</td>\s*<td[^>]*>([^<]*)</td>', page)
+    if not row:
+        return None, None
+    text = row.group(1).strip()
+    d = re.search(r'(?<!\d)(14\d{2}/\d{2}/\d{2}|20\d{2}[-/]\d{2}[-/]\d{2})(?!\d)', text)
+    t = re.search(r'(?<!\d)([01]\d|2[0-3]):[0-5]\d:[0-5]\d(?!\d)', text)
+    return d.group(0) if d else None, t.group(0) if t else None
+
+
 def fetch_tgju_profile(symbol, slug, name, unit, divisor):
     raw = subprocess.check_output([
         '/usr/bin/curl', '-4', '-ksS', '--connect-timeout', '8', '--max-time', '25',
@@ -66,9 +80,10 @@ def fetch_tgju_profile(symbol, slug, name, unit, divisor):
     price = float(re.sub(r'[^0-9.]', '', match.group(1).decode('utf-8'))) / divisor
     if price <= 0:
         raise ValueError(f'invalid TGJU profile price: {symbol}')
+    quote_date, quote_time = tgju_quote_clock(raw)
     return {
         'symbol': symbol, 'name': name, 'price': price, 'unit': unit,
-        'date': datetime.now().strftime('%Y/%m/%d'), 'time': None, 'time_unix': None,
+        'date': quote_date, 'time': quote_time, 'time_unix': None,
     }
 
 
@@ -176,10 +191,11 @@ def main():
           )
         ''')
         db.execute('CREATE INDEX IF NOT EXISTS exchange_rates_symbol_fetched_idx ON exchange_rates(symbol, fetched_at DESC)')
-        db.execute('''
-          INSERT INTO exchange_rates(symbol, price_toman, source_date, source_time, source_timestamp, fetched_at)
-          VALUES (?, ?, ?, ?, ?, ?)
-        ''', ('USD', price, usd.get('date'), usd.get('time'), usd.get('time_unix'), now))
+        if 'USD' not in fallback_symbols:
+            db.execute('''
+              INSERT INTO exchange_rates(symbol, price_toman, source_date, source_time, source_timestamp, fetched_at)
+              VALUES (?, ?, ?, ?, ?, ?)
+            ''', ('USD', price, usd.get('date'), usd.get('time'), usd.get('time_unix'), now))
         db.execute('''
           CREATE TABLE IF NOT EXISTS gold_market_prices (
             id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -217,6 +233,8 @@ def main():
         if missing:
             raise ValueError(f'missing gold market prices: {sorted(missing)}')
         for symbol, item in selected.items():
+            if symbol in fallback_symbols:
+                continue  # Do not promote an old quote to a fresh observation.
             item_price = float(item['price'])
             if item_price <= 0:
                 raise ValueError(f'invalid market price: {symbol}')
@@ -230,7 +248,7 @@ def main():
             ))
     print(json.dumps({
         'symbol': 'USD', 'priceToman': price,
-        'goldSymbolsStored': len(selected), 'missingGoldSymbols': sorted(missing),
+        'goldSymbolsStored': len(set(selected) - set(fallback_symbols)), 'missingGoldSymbols': sorted(missing),
         'cachedFallbackSymbols': sorted(set(fallback_symbols)),
         'fetchedAt': now,
     }))

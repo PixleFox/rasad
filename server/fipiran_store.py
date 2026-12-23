@@ -1016,7 +1016,7 @@ def _overlay_current_snapshot(payload, requested_day):
                         target['_rasadAumDate'] = incoming_day
                 else:
                     target['_rasadAumSource'] = 'fipiran-live-fallback'
-                    target['_rasadAumDate'] = latest_fipiran['date']
+                    target['_rasadAumDate'] = aum_day(source_item.get('date'), requested.isoformat()) if str(target.get('fundType')) == '22' else latest_fipiran['date']
                 target['_rasadNavSource'] = 'fipiran-live-fallback'
                 target['_rasadNavDate'] = latest_fipiran['date']
                 target['_rasadUnitsSource'] = 'fipiran-live-fallback'

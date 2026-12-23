@@ -117,12 +117,17 @@ class TsetmcObservationContractTests(unittest.TestCase):
         daily, latest = observations_for_date(self.db, date(2026, 8, 13))
         item = overlay_tsetmc({'ins:1': {
             'fundType': 22, 'fundSize': 9_000_000, 'netAsset': 9_000_000,
-            'investedUnits': 500, '_rasadDataDate': '2026-08-12',
+            'investedUnits': 500, '_rasadDataDate': '2026-08-13', 'date': '2026-08-12',
         }}, daily, latest, date(2026, 8, 13))['ins:1']
         self.assertEqual(item['fundSize'], 9_000_000)
         self.assertEqual(item['netAsset'], 9_000_000)
         self.assertEqual(item['_rasadAumSource'], 'fipiran-total-leveraged')
         self.assertEqual(item['_rasadAumDate'], '2026-08-12')
+
+        undated = overlay_tsetmc({'ins:1': {
+            'fundType': 22, 'fundSize': 9_000_000, '_rasadDataDate': '2026-08-13',
+        }}, daily, latest, date(2026, 8, 13))['ins:1']
+        self.assertIsNone(undated['_rasadAumDate'])
 
     def test_current_nav_does_not_leak_into_older_historical_date(self):
         save_fund_observation(

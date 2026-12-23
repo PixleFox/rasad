@@ -4,6 +4,8 @@
 from __future__ import annotations
 
 import json
+import re
+from urllib.parse import urlsplit
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -134,6 +136,24 @@ def _collapse_exact_unlabeled_aliases(rows):
     return [r for r in rows if r.get('symbol') or fingerprint(r) not in identified]
 
 
+def direct_asset_absent(payload_json: str, key: str) -> bool:
+    # Only a successful parsed workbook with an explicit absent direct line
+    # distinguishes zero exposure from a present line whose weight is missing.
+    try:
+        result = json.loads(payload_json)
+        if result.get('status') != 'ok' or not re.fullmatch(r'14\d{2}/\d{2}/\d{2}', str(result.get('reportEndDate') or '')):
+            return False
+        source = urlsplit(str(result.get('sourceUrl') or ''))
+        if source.scheme != 'https' or source.hostname not in ('codal.ir','www.codal.ir'):
+            return False
+        extracted = result.get('extracted') or {}
+        if extracted.get('status') != 'ok' or not extracted.get('sheetName'):
+            return False
+        return extracted.get(key, {}).get('rowFound') is False
+    except (AttributeError, TypeError, ValueError):
+        return False
+
+
 def latest_payload(db) -> dict[str, Any] | None:
     ensure_schema(db)
     latest = db.execute('''
@@ -148,7 +168,7 @@ def latest_payload(db) -> dict[str, Any] | None:
         rows = db.execute('''
       SELECT fund_id, symbol, fund_name, requested_report_end_date,
              report_end_date, is_date_fallback, status, status_detail,
-             gold_bar_asset_pct, gold_coin_asset_pct, source_url, stored_at
+             gold_bar_asset_pct, gold_coin_asset_pct, source_url, stored_at, payload_json
       FROM gold_portfolio_snapshots
       WHERE requested_report_end_date=?
       ORDER BY fund_name
@@ -164,6 +184,8 @@ def latest_payload(db) -> dict[str, Any] | None:
                 'statusDetail': row['status_detail'],
                 'goldBarAssetPct': row['gold_bar_asset_pct'],
                 'goldCoinAssetPct': row['gold_coin_asset_pct'],
+                'goldBarDirectAssetAbsent': direct_asset_absent(row['payload_json'], 'goldBar'),
+                'goldCoinDirectAssetAbsent': direct_asset_absent(row['payload_json'], 'goldCoin'),
                 'sourceUrl': row['source_url'],
             } for row in rows]
         return shaped
@@ -177,7 +199,7 @@ def latest_payload(db) -> dict[str, Any] | None:
             continue
         fallback = db.execute('''
           SELECT requested_report_end_date, report_end_date,
-                 gold_bar_asset_pct, gold_coin_asset_pct, source_url
+                 gold_bar_asset_pct, gold_coin_asset_pct, source_url, payload_json
           FROM gold_portfolio_snapshots
           WHERE requested_report_end_date < ? AND status='ok'
             AND (gold_bar_asset_pct IS NOT NULL OR gold_coin_asset_pct IS NOT NULL)
@@ -195,6 +217,8 @@ def latest_payload(db) -> dict[str, Any] | None:
                 'statusDetail': f"گزارش جدید هنوز قابل استفاده نیست؛ ترکیب دارایی از گزارش {fallback['report_end_date']} حفظ شد",
                 'goldBarAssetPct': fallback['gold_bar_asset_pct'],
                 'goldCoinAssetPct': fallback['gold_coin_asset_pct'],
+                'goldBarDirectAssetAbsent': direct_asset_absent(fallback['payload_json'], 'goldBar'),
+                'goldCoinDirectAssetAbsent': direct_asset_absent(fallback['payload_json'], 'goldCoin'),
                 'sourceUrl': fallback['source_url'],
                 'allocationSourceRequestedDate': fallback['requested_report_end_date'],
                 'isHistoricalFallback': True,
