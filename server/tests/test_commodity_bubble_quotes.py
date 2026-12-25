@@ -2,7 +2,7 @@ import json, sqlite3, sys, unittest
 from pathlib import Path
 sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 from datetime import date
-from commodity_bubble_quotes import observation, read_observations
+from commodity_bubble_quotes import ensure_pair_schema, observation, read_observations
 
 TODAY = date(2026,12,21)
 PRICE={'closingPriceInfo':{'dEven':20261221,'finalLastDate':20261221,'lastHEven':175931,'pDrCotVal':12819,'zTotTran':221}}
@@ -31,6 +31,15 @@ class Quotes(unittest.TestCase):
     def test_one_stored_batch_never_joins_symbols_and_ignores_fetch_date(self):
         with sqlite3.connect(':memory:') as db:
             db.row_factory=sqlite3.Row
+            ensure_pair_schema(db)
+            db.executescript("""
+                CREATE TABLE fund_master (fund_id TEXT, ins_code TEXT);
+                CREATE TABLE fund_tsetmc_daily (
+                    fund_id TEXT, observation_date TEXT, market_price REAL,
+                    trade_count INTEGER, trade_volume REAL
+                );
+                CREATE TABLE fipiran_snapshots (snapshot_date TEXT, items_json TEXT);
+            """)
             db.execute('CREATE TABLE source_http_cache (source_key TEXT, request_path TEXT, payload_json TEXT, fetched_at TEXT)')
             db.executemany('INSERT INTO source_http_cache VALUES (?,?,?,?)',[
                 ('tsetmc','ClosingPrice/GetClosingPriceInfo/12345',json.dumps(PRICE),'2026-12-23'),

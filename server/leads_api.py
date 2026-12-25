@@ -24,6 +24,7 @@ from fund_flow_history import calculate_category_flow_history, calculate_fund_fl
 from gold_portfolio_store import ensure_schema as ensure_gold_portfolio_schema, latest_payload as latest_gold_portfolio_payload
 from silver_portfolio_store import latest_payload as latest_silver_portfolio_payload
 from leveraged_portfolio_store import latest_payload as latest_leveraged_portfolio_payload
+from rasad_asset_classes import from_record as leveraged_asset_classes
 from new_fund_events import read_new_fund_events
 from manager_rank_history import calculate_manager_rank_history, manager_identity
 from manager_aum_benchmark import MANAGER_BENCHMARKS, calculate_manager_aum_benchmark
@@ -368,6 +369,8 @@ class Handler(BaseHTTPRequestHandler):
             return b2b_api.handle(self, parsed.path)
         if parsed.path.startswith('/api/tsetmc/'):
             return self.get_tsetmc_gateway(parsed.path[len('/api/tsetmc/'):])
+        if parsed.path == '/api/funds/performance-series':
+            return self.get_fund_performance_series(parse_qs(parsed.query))
         if parsed.path == '/api/funds/compare':
             return self.get_fund_compare(parse_qs(parsed.query))
         if parsed.path == '/api/funds/list':
@@ -423,6 +426,10 @@ class Handler(BaseHTTPRequestHandler):
             return self.get_silver_portfolios_latest()
         if parsed.path == '/api/leveraged-portfolios/latest':
             return self.get_leveraged_portfolios_latest()
+        if parsed.path == '/api/leveraged-portfolios/history':
+            return self.get_leveraged_portfolios_history(parse_qs(parsed.query))
+        if parsed.path == '/api/leveraged-portfolios/assets':
+            return self.get_leveraged_asset_classes(parse_qs(parsed.query))
         if parsed.path == '/api/gold-underlying-bubbles':
             return self.get_gold_underlying_bubbles()
         if parsed.path == '/api/silver-underlying-bubble':
@@ -688,6 +695,62 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(503, {'error': 'leveraged portfolio data unavailable'})
         return self.send_json(200, payload)
 
+    def get_leveraged_portfolios_history(self, query):
+        symbol = query.get('symbol', [''])[0]
+        if symbol not in ('اهرم','توان','شتاب','جهش','موج','نارنج اهرم','بیدار','دوایکس','پیشران'):
+            return self.send_json(400, {'error': 'unknown fund symbol'})
+        with connect() as db:
+            snapshots = db.execute('''
+                SELECT id, fund_id, symbol, fund_name, requested_report_end_date, report_end_date,
+                       is_date_fallback, status, holding_count, stock_asset_pct, source_url
+                FROM leveraged_portfolio_snapshots
+                WHERE symbol=? AND status='ok' AND report_end_date IS NOT NULL
+                ORDER BY report_end_date DESC, requested_report_end_date DESC, stored_at DESC
+            ''', (symbol,)).fetchall()
+            rows = []
+            seen = set()
+            for item in snapshots:
+                actual = item['report_end_date']
+                if actual in seen or not (item['source_url'] or '').startswith('https://codal.ir/'):
+                    continue
+                holdings = db.execute('''
+                    SELECT holding_name, holding_symbol, quantity, market_price, market_value, asset_pct
+                    FROM leveraged_portfolio_holdings WHERE snapshot_id=?
+                    ORDER BY asset_pct IS NULL, asset_pct DESC, market_value DESC
+                ''', (item['id'],)).fetchall()
+                if not holdings:
+                    continue
+                seen.add(actual)
+                rows.append({'fundId': item['fund_id'], 'symbol': item['symbol'], 'fundName': item['fund_name'],
+                    'reportEndDate': actual, 'requestedReportEndDate': item['requested_report_end_date'],
+                    'status': item['status'], 'isDateFallback': bool(item['is_date_fallback']),
+                    'holdingCount': item['holding_count'], 'stockAssetPct': item['stock_asset_pct'],
+                    'sourceUrl': item['source_url'], 'holdings': [
+                        {'name': h['holding_name'], 'symbol': h['holding_symbol'], 'quantity': h['quantity'],
+                         'marketPrice': h['market_price'], 'marketValue': h['market_value'], 'assetPct': h['asset_pct']}
+                        for h in holdings]})
+        return self.send_json(200, {'symbol': symbol, 'rows': rows})
+
+    def get_leveraged_asset_classes(self, query):
+        symbol = query.get('symbol', [''])[0]
+        date = query.get('reportDate', [''])[0]
+        if symbol not in ('اهرم','توان','شتاب','جهش','موج','نارنج اهرم','بیدار','دوایکس','پیشران') or not re.fullmatch(r'14[0-9]{2}/[0-9]{2}/[0-9]{2}', date):
+            return self.send_json(400, {'error': 'invalid fund or report date'})
+        with connect() as db:
+            row = db.execute('''
+                SELECT payload_json FROM leveraged_portfolio_snapshots
+                WHERE symbol=? AND report_end_date=? AND status='ok'
+                  AND source_url LIKE ?
+                ORDER BY requested_report_end_date DESC, stored_at DESC LIMIT 1
+            ''',(symbol,date,'https://codal.ir/%')).fetchone()
+        if not row:
+            return self.send_json(404, {'error': 'report unavailable'})
+        try:
+            payload = leveraged_asset_classes(row)
+        except (ValueError, OSError):
+            return self.send_json(503, {'error': 'asset categories unavailable for this report'})
+        return self.send_json(200,payload)
+
     def get_gold_underlying_bubbles(self):
         symbols = (
             'XAUUSD', 'USD', 'IR_GOLD_18K', 'IR_COIN_BAHAR',
@@ -785,6 +848,40 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return self.send_json(500, {'error': 'server error'})
 
+    def get_fund_performance_series(self, query):
+        import fund_performance_series
+        try:
+            # Limit resource usage for an anonymous, public endpoint.
+            ids=tuple(dict.fromkeys(query.get('fund',[])))
+            days=query.get('days',['365'])[0]
+            if not 1<=len(ids)<=5 or any(not v or len(v)>180 for v in ids) or days not in ('30','90','180','365'):
+                return self.send_json(400, {'error':'invalid chart request'})
+            key=(ids,days,tuple(query.get('start',[])),tuple(query.get('end',[])))
+            now=time.monotonic()
+            with fund_performance_series.CACHE_LOCK:
+                cached=fund_performance_series.CACHE.get(key)
+            if cached and now-cached[0]<600:
+                return self.send_json(200,cached[1],'public, max-age=120')
+            if not fund_performance_series.QUERY_LOCK.acquire(blocking=False):
+                return self.send_json(503, {'error':'chart service busy; retry'})
+            try:
+                with connect() as db:
+                    if getattr(db,'is_postgres',False):
+                        db.execute("SET LOCAL statement_timeout='8000ms'")
+                    payload=fund_performance_series.build(db,query)
+                with fund_performance_series.CACHE_LOCK:
+                    if len(fund_performance_series.CACHE)>=64:
+                        fund_performance_series.CACHE.pop(next(iter(fund_performance_series.CACHE)),None)
+                    fund_performance_series.CACHE[key]=(now,payload)
+            finally:
+                fund_performance_series.QUERY_LOCK.release()
+            return self.send_json(200,payload,'public, max-age=120')
+        except ValueError:
+            return self.send_json(400,{'error':'invalid chart request'})
+        except Exception as exc:
+            print('fund-performance-series:',str(exc)[:300],flush=True)
+            return self.send_json(503,{'error':'historical data temporarily unavailable'})
+
     def get_fund_compare(self, query):
         requested_day = str((query.get('date') or [''])[0])
         compact = str((query.get('view') or [''])[0]) == 'compact'
@@ -815,7 +912,7 @@ class Handler(BaseHTTPRequestHandler):
             if stored_only or compact:
                 # Interactive requests use the persisted as-of observations first.
                 # Upstream fetches for one date must not block date changes.
-                interval = 5 if requested_date >= today else 120
+                interval = 5 if requested_date >= today else (900 if requested_date < today - timedelta(days=2) else 120)  # Stable archive cache; current and recent dates stay unchanged.
                 with STORED_COMPARE_LOCKS[hash(requested_day) % len(STORED_COMPARE_LOCKS)]:
                     payload_json = stored_compare_json(requested_day, int(time.monotonic() // interval))
                 if payload_json is not None:
@@ -999,12 +1096,11 @@ class Handler(BaseHTTPRequestHandler):
             # Historical snapshot parsing and the live current view are
             # independent. Run them together so a cold request stays below
             # the reverse-proxy timeout.
-            current_future = COMPARE_EXECUTOR.submit(self.materialized_compare, current_day)
+            current_future = COMPARE_EXECUTOR.submit(self.materialized_compare, current_day) if start <= current_day <= end else None
             with connect() as db:
                 source = calculate_manager_aum_benchmark(db, start, end, max_points)
             by_id = {item['id']: item for item in source.get('funds', [])}
-            current_payload, _cache_status = current_future.result()
-            current_view = light_payload(current_payload)
+            current_view = light_payload(current_future.result()[0]) if current_future is not None else {}
             current_groups = {}
             seen_funds = set()
             for item in current_view.get('items', []):
@@ -1018,14 +1114,23 @@ class Handler(BaseHTTPRequestHandler):
                 group = current_groups.setdefault(manager_id, {'aum': 0.0, 'fundCount': 0})
                 group['aum'] += float(aum)
                 group['fundCount'] += 1
+            observed_current_day = current_view.get('date')
+            valid_current_day = None
+            if isinstance(observed_current_day, str) and re.fullmatch(r'\d{4}-\d{2}-\d{2}', observed_current_day):
+                try:
+                    parsed_current_day = datetime.strptime(observed_current_day, '%Y-%m-%d').date().isoformat()
+                    if start <= parsed_current_day <= end:
+                        valid_current_day = parsed_current_day
+                except ValueError:
+                    pass
             companies = []
             for manager_id, label in targets:
                 manager = by_id.get(manager_id, {})
                 series = [dict(point) for point in manager.get('series', []) if point.get('value') is not None]
                 live_group = current_groups.get(manager_id)
-                if live_group:
+                if live_group and valid_current_day:
                     live_point = {
-                        'date': current_view.get('date') or current_day,
+                        'date': valid_current_day,
                         'value': round(live_group['aum'] / 1e10, 2),
                     }
                     series = [point for point in series if point['date'] != live_point['date']]

@@ -28,6 +28,9 @@ from codal_gold_portfolio import (
 )
 
 
+# A futures contract uses the independent word آتی; آتیه is a company name.
+DERIVATIVE_PATTERN = re.compile(r'اختیار|قرارداد|(?<!\w)آتی(?!\w)|فیوچر|سررسید|قیمت اعمال')
+
 PERCENT_HEADER_PATTERN = re.compile(r'درصد.*(?:کل دارایی|خالص ارزش دارایی)|نسبت.*کل دارایی')
 NON_HOLDING_PATTERN = re.compile(
     r'^(?:جمع|کل دارایی|توضیح|شرح|سرجمع|نقل\s+(?:به|از)\s+صفحه(?:\s+(?:بعد|قبل))?)'

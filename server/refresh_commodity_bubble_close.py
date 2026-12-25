@@ -5,7 +5,7 @@ from datetime import datetime
 import json
 import re
 
-from commodity_bubble_quotes import observation
+from commodity_bubble_quotes import observation, ensure_pair_schema, archive_verified_pair
 from db import connect
 from market_hours import TEHRAN
 from source_gateway import get_tsetmc_json
@@ -27,7 +27,8 @@ def fetch_pair(code, day):
         with connect() as db:
             (price, _, price_cache), (nav, _, nav_cache) = [
                 get_tsetmc_json(db, f'{path}/{code}', ttl_seconds=15) for path in PATHS]
-        obs = observation(price, nav, day)
+            obs = observation(price, nav, day)
+            archive_verified_pair(db, code, obs, datetime.now(TEHRAN).isoformat())
         return {
             'insCode': code,
             'marketPriceDate': obs.get('marketPriceDate'),
@@ -41,6 +42,7 @@ def fetch_pair(code, day):
 
 def run(day):
     with connect() as db:
+        ensure_pair_schema(db)
         codes = commodity_codes(db)
     if not codes:
         raise RuntimeError('No active tradable commodity funds in the registry')
