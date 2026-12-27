@@ -1045,7 +1045,7 @@ def _overlay_current_snapshot(payload, requested_day):
             observed = item.get(date_key)
             age = (requested - date.fromisoformat(str(observed)[:10])).days if value and observed else None
             eligible = age is not None
-            if field == 'aum' and str(item.get('fundType')) == '4':
+            if field == 'aum' and str(item.get('fundType')) in ('4', '22'):
                 eligible = age is not None and 0 <= age <= 14
             observations[field] = {
                 'source': item.get(source_key) if value else None,
