@@ -1,4 +1,5 @@
 import re
+import math
 from fund_unit_adjustments import comparable_return
 from fund_display_names import with_display_name
 from datetime import date, timedelta
@@ -192,6 +193,8 @@ COMMODITY = {
     'سینرژی': 'energy', 'سیگلو': 'silver', 'سیمین': 'silver', 'سیلور': 'silver',
     'نقرابی': 'silver', 'نقران': 'silver', 'نقرسا': 'silver', 'نقرفام': 'silver',
     'نقرین': 'silver', 'پلاتا': 'silver', 'نقراط': 'silver', 'سیان': 'silver',
+    'سیوان': 'silver', 'آرژان': 'silver', 'ماه': 'silver', 'نقرما': 'silver', 'نقرا': 'silver',
+    'انرژیک': 'energy', 'انرژینو': 'energy',
     'سیلوا': 'silver', 'یاس': 'silver', 'نقرآمد': 'silver', 'نقراتی': 'silver', 'نهال': 'saffron',
 }
 
@@ -214,8 +217,17 @@ SECTORS = {
     'امگا': 'energy', 'نیروانا': 'energy', 'ولتاژ': 'energy', 'یوتیلیتی': 'energy',
     'بانکپاد': 'financial', 'سیمان': 'cement', 'سمنتوداریوش': 'cement',
     'ولیوبانک': 'financial',
+    # Verified exchange notices / managers; rank view shares the public fund categories.
+    'حدید': 'mining', 'نیرونو': 'energy', 'فارس متال': 'metals',
+    'بانکان': 'financial', 'پتروکاریز': 'petrochemical', 'بنزین': 'petrochemical',
+    'امضا': 'financial', 'فروداریوش': 'metals', 'برق': 'energy',
 }
 
+
+def sector_key(value):
+    return re.sub(r'[\u200c\u200d\u200e\u200f\s_-]', '', re.sub(r'[۲۴24]$', '', normalize_text(value)))
+
+SECTOR_KEYS = {sector_key(k): v for k, v in SECTORS.items()}
 
 def matches_subtype(item, fund_type, subtype):
     if not subtype or subtype == 'all':
@@ -238,12 +250,52 @@ def matches_subtype(item, fund_type, subtype):
         inferred = inferred or ('silver' if re.search(r'نقر|سیمین|سیلور|پلاتا', text) else 'saffron' if re.search(r'زعفران|سحرخیز', text) else 'energy' if re.search(r'انرژی|نفت|برق|گاز', text) else 'gold')
         return inferred == subtype
     if fund_type == 21:
-        inferred = SECTORS.get(symbol)
+        inferred = SECTOR_KEYS.get(sector_key(item.get('smallSymbolName')))
+        if not inferred:
+            candidates = {SECTOR_KEYS.get(sector_key(v.get('symbol'))) for v in item.get('_rasadMarketInstruments') or [] if isinstance(v, dict)} - {None}
+            if len(candidates) == 1:
+                inferred = next(iter(candidates))
         if not inferred and 'صنایع تمدن' in normalize_text(item.get('name')):
             inferred = 'financial'
         return (inferred or 'unknown') == subtype
     return True
 
+
+def ranking_field_valid(item, field):
+    obs = (item.get('_rasadFieldObservations') or {}).get(field)
+    if obs is None:
+        return metric_eligible(item, field)
+    if not obs.get('eligible', False) or not obs.get('date'):
+        return False
+    age, limit = number(obs.get('ageDays')), number(obs.get('maxAgeDays'))
+    return (age is not None and math.isfinite(age) and age >= 0
+            and (limit is None or age <= limit))
+
+def ranking_observed_date(item, field):
+    obs = (item.get('_rasadFieldObservations') or {}).get(field) or {}
+    return obs.get('date') or (actual_date(item) if field == 'return' else item.get('_rasadAumDate'))
+
+def ranking_number(value, positive=False):
+    result = number(value, positive=positive)
+    return result if result is not None and math.isfinite(result) else None
+
+def ranking_baseline_valid(item):
+    if not ranking_field_valid(item, 'return'):
+        return False
+    # An adjusted index of exactly one without any verified NAV/assets is often the
+    # pre-secondary subscription/reference price; it is not a baseline return.
+    if item.get('_rasadReturnBasis') == 'adjusted-index' and source_value(item) == 1:
+        if not (aum_value(item) or any(number(item.get(k), positive=True) for k in ('cancelNav','statisticalNav','issueNav'))):
+            return False
+    return True
+
+def ranking_active(item, reference):
+    if int(number(item.get('fundType')) or 0) == 4:
+        if 'نیکوکاری' in normalize_text(item.get('name')):
+            return False
+        if str(item.get('regNo') or '') == '11626' and str(reference or '') >= '2026-07-18':
+            return False
+    return True
 
 def range_values(end_payload, start_payload):
     starts = {identity(item): item for item in start_payload.get('items') or []}
@@ -251,9 +303,12 @@ def range_values(end_payload, start_payload):
     for item in end_payload.get('items') or []:
         key = identity(item)
         start_item = starts.get(key, {})
-        start = source_value(start_item) if metric_eligible(start_item, 'return') else None
-        end = source_value(item) if metric_eligible(item, 'return') else None
-        values[key] = comparable_return(start_item, item) if start and end else None
+        start = source_value(start_item) if ranking_baseline_valid(start_item) else None
+        end = source_value(item) if ranking_baseline_valid(item) else None
+        sd, ed = ranking_observed_date(start_item, 'return'), ranking_observed_date(item, 'return')
+        # A stale observation used twice does not establish a return for a distinct interval.
+        same_source_day = bool((start_item.get('_rasadFieldObservations') or {}).get('return') and (item.get('_rasadFieldObservations') or {}).get('return') and sd and ed and sd >= ed and start_payload.get('date') != end_payload.get('date'))
+        values[key] = ranking_number(comparable_return(start_item, item)) if start and end and not same_source_day else None
     return values
 
 
@@ -281,7 +336,7 @@ def selection_coverage(items, payload):
 def rankings_payload(end_payload, start_payload, prior_payload, fund_type=0, mode='return', subtype='all'):
     current_return = range_values(end_payload, start_payload)
     prior_return = range_values(start_payload, prior_payload)
-    typed_items = [item for item in end_payload.get('items') or [] if not fund_type or int(item.get('fundType') or 0) == fund_type]
+    typed_items = [item for item in end_payload.get('items') or [] if ranking_active(item,end_payload.get('date')) and (not fund_type or int(item.get('fundType') or 0) == fund_type)]
     end_items = [item for item in typed_items if matches_subtype(item, fund_type, subtype)]
     start_items = {identity(item): item for item in start_payload.get('items') or []}
 
@@ -293,11 +348,12 @@ def rankings_payload(end_payload, start_payload, prior_payload, fund_type=0, mod
             return None
         if mode == 'aum':
             target = start_items.get(key, {}) if prior else item
-            return aum_value(target) if metric_eligible(target, 'aum') else None
+            return ranking_number(aum_value(target), positive=True) if ranking_field_valid(target, 'aum') else None
         return prior_return.get(key) if prior else current_return.get(key)
 
     def group_key(item):
-        return 'all' if fund_type else f"{item.get('fundType')}:{int((number(item.get('dividendIntervalPeriod')) or 0) > 0)}"
+        # Rank the selected universe once. The UI warns against comparing unlike asset classes.
+        return 'all'
 
     groups = {}
     for item in end_items:
@@ -312,7 +368,7 @@ def rankings_payload(end_payload, start_payload, prior_payload, fund_type=0, mod
 
     prior_groups = {}
     for key, item in start_items.items():
-        if (not fund_type or int(item.get('fundType') or 0) == fund_type) and matches_subtype(item, fund_type, subtype) and metric(item, True) is not None:
+        if ranking_active(item,start_payload.get('date')) and (not fund_type or int(item.get('fundType') or 0) == fund_type) and matches_subtype(item, fund_type, subtype) and metric(item, True) is not None:
             prior_groups.setdefault(group_key(item), []).append(item)
     prior_ranks = {}
     for items in prior_groups.values():
@@ -328,7 +384,9 @@ def rankings_payload(end_payload, start_payload, prior_payload, fund_type=0, mod
         row.update({
             'rank': rank, 'totalRanked': totals.get(group_key(item), 0),
             'priorRank': prior_rank, 'rankChange': prior_rank - rank if rank and prior_rank else None,
-            'value': metric(item), 'rangeReturn': current_return.get(key), 'actualDate': actual_date(item),
+            'value': metric(item), 'rangeReturn': current_return.get(key), 'actualDate': ranking_observed_date(item, 'return'),
+            'rankingStartDate': ranking_observed_date(start_items.get(key, {}), 'return'),
+            'rankingEndDate': ranking_observed_date(item, 'return' if mode == 'return' else 'aum'),
         })
         rows.append(row)
     rows.sort(key=lambda row: (row['rank'] is None, row['rank'] or 10**9, row['name']))
