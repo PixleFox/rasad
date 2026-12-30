@@ -68,7 +68,53 @@ def tgju_quote_clock(raw):
     return d.group(0) if d else None, t.group(0) if t else None
 
 
+
+# TGJU public live feed supplies a per-instrument timestamp; a page clock
+# alone is not evidence of the quote date. Use the structured quote first.
+from zoneinfo import ZoneInfo
+from functools import lru_cache
+import math
+_TGJU_ZONE = ZoneInfo('Asia/Tehran')
+
+@lru_cache(maxsize=1)
+def fetch_tgju_live_feed():
+    for host in ('call1', 'call4'):
+        try:
+            raw = subprocess.check_output(['/usr/bin/curl','-fsS','--connect-timeout','6','--max-time','14',
+                '-H','User-Agent: Mozilla/5.0 (Rasad data service)',
+                'https://'+host+'.tgju.org/ajax.json'], timeout=17)
+            data = json.loads(raw).get('current')
+            if isinstance(data, dict) and data:
+                return data
+        except Exception:
+            continue
+    return {}
+
+def parse_tgju_live_quote(symbol, slug, name, unit, divisor, row, now=None):
+    if not isinstance(row, dict):
+        raise ValueError('missing dated TGJU quote')
+    raw = str(row.get('p','')).replace(',', '').strip()
+    if not re.fullmatch(r'[0-9]+(?:\.[0-9]+)?', raw):
+        raise ValueError('invalid TGJU price')
+    price = float(raw) / divisor
+    ts = str(row.get('ts',''))
+    if not re.fullmatch(r'20\d{2}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}', ts):
+        raise ValueError('missing TGJU instrument timestamp')
+    observed = datetime.fromisoformat(ts).replace(tzinfo=_TGJU_ZONE)
+    now = now or datetime.now(timezone.utc)
+    if not math.isfinite(price) or price <= 0 or observed.astimezone(timezone.utc)>now:
+        raise ValueError('invalid or future TGJU quote')
+    if row.get('t_en') and re.fullmatch(r'\d{2}:\d{2}:\d{2}', str(row['t_en'])) and row['t_en'] != observed.strftime('%H:%M:%S'):
+        raise ValueError('inconsistent TGJU instrument timestamp')
+    return {'symbol':symbol,'name':name,'price':price,'unit':unit,
+        'date':observed.date().isoformat(),'time':observed.strftime('%H:%M:%S'),
+        'time_unix':int(observed.timestamp())}
+
 def fetch_tgju_profile(symbol, slug, name, unit, divisor):
+    try:
+        return parse_tgju_live_quote(symbol, slug, name, unit, divisor, fetch_tgju_live_feed().get(slug))
+    except (ValueError, TypeError, OverflowError):
+        pass
     raw = subprocess.check_output([
         '/usr/bin/curl', '-4', '-ksS', '--connect-timeout', '8', '--max-time', '25',
         '-H', 'User-Agent: Mozilla/5.0 (Rasad data service)',

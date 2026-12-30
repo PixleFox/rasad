@@ -6,7 +6,7 @@ import math
 from fund_unit_adjustments import adjustment_factor,suspected_unit_action
 from functools import lru_cache
 
-TYPES={5,6,7,21,22,23}
+TYPES={4,5,6,7,21,22,23}
 def positive(x):
     try:
         n=float(x)
@@ -33,8 +33,8 @@ def build(db,query):
     catalog={r['fund_id']:dict(r) for r in db.execute(f"""SELECT fund_id,canonical_name,symbol,fund_type,reg_no FROM fund_master
     WHERE fund_id IN ({marks}) AND status='active'""",tuple(ids)).fetchall()}
     funds=[catalog.get(k,{'fund_id':k,'canonical_name':k,'symbol':'','fund_type':None,'reg_no':None}) for k in ids]
-    eligible=[r for r in funds if r['fund_type'] in TYPES]
-    result={'requestedStart':start,'requestedEnd':end,'days':days,'source':'tsetmc-adjusted-closing','sourceUrl':'https://www.tsetmc.com/','funds':[],'dates':[],'start':None,'end':None}
+    eligible=[r for r in funds if r['fund_type'] is not None]
+    result={'requestedStart':start,'requestedEnd':end,'days':days,'source':'nav-first','sourceUrl':'https://www.fipiran.com/','funds':[],'dates':[],'start':None,'end':None}
     raw={x['fund_id']:[] for x in eligible}
     if not eligible:return result
     args=tuple(raw); mq=','.join('?' for _ in args)
@@ -43,11 +43,12 @@ def build(db,query):
     for r in rows:raw[r['fund_id']].append(dict(r))
     # If some selected funds are non-traded, use a common NAV basis for ALL series.
     # No comparisons of different source definitions; dividend adjustments are not inferred.
-    nav=any(len(raw[x['fund_id']])<2 for x in eligible)
+    nav=True
+    sources={x['fund_id']:'fipiran-redemption-nav' for x in eligible}
     observations={x['fund_id']:{} for x in eligible}
     quality={x['fund_id']:None for x in eligible}
     if nav:
-        result.update(source='fipiran-redemption-nav',sourceUrl='https://www.fipiran.com/')
+        result.update(source='nav-first',sourceUrl='https://www.fipiran.com/')
         regs=list(dict.fromkeys(str(x['reg_no']) for x in eligible if x['reg_no']))
         if regs:
             rq=','.join('?' for _ in regs)
@@ -56,17 +57,20 @@ def build(db,query):
               j->>'date' AS day,j->>'cancelNav' AS nav,j->>'investedUnits' AS units
               FROM fipiran_snapshots s CROSS JOIN LATERAL jsonb_array_elements(s.items_json::jsonb) j
               WHERE s.snapshot_date BETWEEN ? AND ? AND j->>'regNo' IN ({rq})
-              ORDER BY snapshot_date""",(start,end)+tuple(regs)).fetchall()
+              ORDER BY snapshot_date""",((date.fromisoformat(start)-timedelta(days=14)).isoformat(),end)+tuple(regs)).fetchall()
             byid={str(x['reg_no']):[] for x in eligible if x['reg_no']}
             for r in eligible:
                 if r['reg_no']:byid[str(r['reg_no'])].append(r)
             norm=lambda x:str(x or '').replace('ي','ی').replace('ك','ک').replace('\u200c','').replace(' ','')
             for r in navrows:
                 day=str(r['day'] or '')[:10]; nv=positive(r['nav'])
-                if not nv or not start<=day<=end or day>r['snapshot_date']:continue
+                if not nv or not start<=day<=end:continue
                 for f in byid.get(r['reg'],[]):
                     if norm(f['symbol'])!=norm(r['sym']):continue
                     observations[f['fund_id']][day]=(nv,positive(r['units']))
+        for r in db.execute(f"SELECT fund_id,nav_date,redemption_nav,issued_units FROM fund_tsetmc_latest WHERE fund_id IN ({mq}) AND nav_date BETWEEN ? AND ?",args+(start,end)).fetchall():
+            nv=positive(r['redemption_nav'])
+            if nv:observations[r['fund_id']][r['nav_date']]=(nv,positive(r['issued_units']))
         for f in eligible:
             ob=observations[f['fund_id']]
             vals={}; prev=None
@@ -80,8 +84,10 @@ def build(db,query):
                 vals[day]=(vals[prev[0]]*nv*factor/prev[1]) if prev else 1.0
                 prev=(day,nv,units)
             observations[f['fund_id']]=vals
-    else:
-        for f in eligible:
+    for f in eligible:
+        # Whole period uses one source; no mid-series stitching.
+        if len(observations[f['fund_id']])<2:
+            sources[f['fund_id']]='tsetmc-adjusted-closing'
             vals={}; factor=1.0
             for r in raw[f['fund_id']]:
                 c,y=positive(r['closing_price']),positive(r['yesterday_price'])
@@ -91,6 +97,8 @@ def build(db,query):
                 vals[r['observation_date']]=factor
             observations[f['fund_id']]=vals
     available=[k for k,v in observations.items() if len(v)>=2]
+    result['source']='fipiran-redemption-nav' if available and all(sources[k]=='fipiran-redemption-nav' for k in available) else 'tsetmc-adjusted-closing' if available and all(sources[k]=='tsetmc-adjusted-closing' for k in available) else 'nav-first'
+    if result['source']=='tsetmc-adjusted-closing':result['sourceUrl']='https://www.tsetmc.com/'
     common=sorted(set.intersection(*(set(observations[k]) for k in available))) if available else []
     if len(common)>=2:result.update(dates=common,start=common[0],end=common[-1])
     else:common=[]
@@ -98,7 +106,7 @@ def build(db,query):
         k=f['fund_id']; v=observations.get(k,{})
         values=[round((v[d]/v[common[0]]-1)*100,6) for d in common] if k in available and common else []
         reason=None if values else quality.get(k) or ('unsupported-category' if k not in observations else 'insufficient-observations')
-        result['funds'].append({'id':k,'name':f['canonical_name'],'symbol':f['symbol'],'type':f['fund_type'],'observations':len(v),'first':min(v) if v else None,'last':max(v) if v else None,'values':values,'reason':reason})
+        result['funds'].append({'id':k,'name':f['canonical_name'],'symbol':f['symbol'],'type':f['fund_type'],'observations':len(v),'first':min(v) if v else None,'last':max(v) if v else None,'values':values,'reason':reason,'source':sources.get(k)})
     return result
 
 import threading

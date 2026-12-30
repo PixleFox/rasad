@@ -68,7 +68,7 @@ class TsetmcObservationContractTests(unittest.TestCase):
         item = overlay_tsetmc({'ins:1': {}}, daily, latest, date(2026, 8, 13))['ins:1']
         self.assertNotIn('fundSize', item)
         self.assertNotIn('_rasadAumSource', item)
-        self.assertEqual(item['_rasadReturnSource'], 'tsetmc-market')
+        self.assertIsNone(item['_rasadReturnSource'])
 
     def test_tsetmc_overrides_fipiran_field_by_field(self):
         save_fund_observation(
@@ -88,9 +88,9 @@ class TsetmcObservationContractTests(unittest.TestCase):
         self.assertEqual(item['_rasadFlowUnits'], 10)
         self.assertEqual(item['cancelNav'], 15000)
         self.assertEqual(item['statisticalNav'], 16000)
-        self.assertEqual(item['_rasadReturnValue'], 14900)
+        self.assertEqual(item['_rasadReturnValue'], 15000)
         self.assertEqual(item['_rasadAumSource'], 'tsetmc-calculated')
-        self.assertEqual(item['_rasadReturnSource'], 'tsetmc-market')
+        self.assertEqual(item['_rasadReturnSource'], 'nav-cancelNav')
 
     def test_zero_tsetmc_values_never_replace_valid_fallback(self):
         save_fund_observation(

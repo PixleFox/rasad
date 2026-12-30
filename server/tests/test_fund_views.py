@@ -65,8 +65,8 @@ class FundViewsTests(unittest.TestCase):
 
     def test_rankings_are_calculated_server_side_and_keep_unranked_rows(self):
         end = payload('2026-09-06', [item('1', value=130), item('2', value=105), item('3', value=None)])
-        start = payload('2026-08-06', [item('1', value=100), item('2', value=100), item('3', value=None)])
-        prior = payload('2026-07-07', [item('1', value=95), item('2', value=80), item('3', value=None)])
+        start = payload('2026-08-06', [item('1', value=100, day='2026-08-06'), item('2', value=100, day='2026-08-06'), item('3', value=None, day='2026-08-06')])
+        prior = payload('2026-07-07', [item('1', value=95, day='2026-07-07'), item('2', value=80, day='2026-07-07'), item('3', value=None, day='2026-07-07')])
         result = rankings_payload(end, start, prior, 6, 'return', 'all')
         rows = {row['regNo']: row for row in result['items']}
         self.assertEqual((rows['1']['rank'], rows['2']['rank']), (1, 2))
@@ -74,10 +74,10 @@ class FundViewsTests(unittest.TestCase):
         self.assertEqual(len(rows), 3)
         self.assertTrue(result['coverage']['valid'])
 
-    def test_611_light_rows_stay_under_300_kilobytes(self):
+    def test_611_light_rows_stay_under_320_kilobytes_with_return_provenance(self):
         source = payload('2026-09-06', [item(str(index)) for index in range(611)])
         encoded = json.dumps(light_payload(source), ensure_ascii=False, separators=(',', ':')).encode()
-        self.assertLess(len(encoded), 300_000)
+        self.assertLess(len(encoded), 320_000)
 
 
 if __name__ == '__main__':

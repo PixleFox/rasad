@@ -7,7 +7,7 @@ import re
 import os
 import ssl
 import urllib.request
-from datetime import datetime, timezone
+from datetime import datetime, timezone, timedelta
 
 from db import connect as database_connect
 from market_hours import TEHRAN
@@ -49,7 +49,7 @@ def price_observation(row, now=None):
             traded = update.replace(hour=h, minute=m, second=s, microsecond=0)
             valid_count = int(row.get('TradesCount') or 0) > 0
             if (valid_count and math.isfinite(price) and
-                traded <= update and update.astimezone(timezone.utc) <= now and
+                traded <= update and update.astimezone(timezone.utc) <= now + timedelta(seconds=30) and
                 update.date() <= now.astimezone(TEHRAN).date()):
                 jalali = gregorian_to_jalali(traded.year, traded.month, traded.day)
                 return price, kind, '%04d/%02d/%02d' % jalali, traded.isoformat()

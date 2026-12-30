@@ -57,7 +57,7 @@ class FixedIncomeDailyRateTests(unittest.TestCase):
             '2026-09-01': 0.14,
         }
         for day, value in rows.items():
-            item = {'regNo': '2', 'fundType': 4, 'date': day, 'dailyEfficiency': value}
+            item = {'regNo': '2', 'fundType': 4, 'date': day, 'cancelNav': 100, 'dailyEfficiency': value}
             self.db.execute('INSERT INTO fipiran_snapshots VALUES(?,?)', (day, json.dumps([item])))
         result = calculate_fixed_income_daily_rates(self.db, '2026-09-02')
         rate = result['rates']['reg:2']

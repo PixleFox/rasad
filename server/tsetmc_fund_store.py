@@ -3,6 +3,7 @@
 
 import json
 from datetime import date, datetime, timedelta, timezone
+from fund_return_policy import normalize
 
 
 def positive(value):
@@ -297,7 +298,7 @@ def overlay_tsetmc(items_by_id, daily, latest, requested):
             item['_rasadCapacityDataDate'] = tse_latest.get('units_date')
             item['_rasadCapacityValid'] = True
             item['_rasadFundAtCapacity'] = units == max_units
-        if nav:
+        if nav and aum_day(tse_latest.get('nav_date'), requested_day) and (not positive(item.get('cancelNav')) or not aum_day(item.get('_rasadNavDate') or item.get('date'), requested_day) or tse_latest.get('nav_date') >= (item.get('_rasadNavDate') or item.get('date'))):
             item['cancelNav'] = nav
             item['_rasadNavSource'] = 'tsetmc'
             item['_rasadNavDate'] = tse_latest.get('nav_date')
@@ -330,18 +331,13 @@ def overlay_tsetmc(items_by_id, daily, latest, requested):
             else:
                 item['_rasadAumSource'] = 'fipiran-fallback'
 
-        market_price = positive(tse_daily.get('market_price') or tse_daily.get('closing_price'))
         adjusted_return_index = positive(tse_daily.get('adjusted_return_index'))
-        if adjusted_return_index or market_price:
-            item['_rasadReturnValue'] = adjusted_return_index or market_price
-            item['_rasadReturnSource'] = 'tsetmc-market'
-            item['_rasadReturnBasis'] = 'adjusted-index' if adjusted_return_index else 'raw-price'
-            item['_rasadReturnDate'] = tse_daily.get('observation_date')
-        elif positive(item.get('cancelNav') or item.get('statisticalNav') or item.get('issueNav')):
-            item['_rasadReturnValue'] = positive(item.get('cancelNav') or item.get('statisticalNav') or item.get('issueNav'))
-            item['_rasadReturnSource'] = 'fipiran-nav-fallback'
-            item['_rasadReturnBasis'] = 'raw-nav'
-            item['_rasadReturnDate'] = item.get('_rasadDataDate')
+        item['_rasadMarketReturnValue'] = adjusted_return_index
+        item['_rasadMarketReturnBasis'] = 'adjusted-index' if adjusted_return_index else None
+        item['_rasadMarketReturnDate'] = tse_daily.get('observation_date') if adjusted_return_index else None
+        # Never retain old market provenance after refreshing this observation.
+        item['_rasadReturnValue'] = item['_rasadReturnSource'] = item['_rasadReturnBasis'] = item['_rasadReturnDate'] = None
+        item = normalize(item, requested_day)
 
         dates = [value for value in (
             item.get('_rasadAumDate'), item.get('_rasadNavDate'),

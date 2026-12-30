@@ -104,9 +104,10 @@ def calculate_fixed_income_daily_rates(db, requested_day, working_days=5, lookba
     for snapshot in snapshots:
         for item in json.loads(snapshot['items_json']):
             fund_id = fund_by_source.get(_fipiran_source_key(item))
-            if fund_id not in issuance:
+            if fund_id not in etf | issuance:
                 continue
             observed = _dated(item.get('date'), requested)
+            if not any((_number(item.get(k)) or 0)>0 for k in ('cancelNav','statisticalNav','issueNav')):continue
             if not observed or observed < start_day:
                 continue
             rate = _number(item.get('dailyEfficiency'))
@@ -117,15 +118,16 @@ def calculate_fixed_income_daily_rates(db, requested_day, working_days=5, lookba
 
     rates = {}
     for ids, points, sessions, source in (
+        (etf | issuance, fipiran_points, fipiran_sessions, 'fipiran-daily-efficiency'),
         (etf, tsetmc_points, market_sessions, 'tsetmc-market'),
-        (issuance, fipiran_points, fipiran_sessions, 'fipiran-daily-efficiency'),
     ):
         for fund_id in ids:
             available = points.get(fund_id, {})
             # Fipiran does not publish all funds on a common intraday
             # timetable. Use that fund's latest five dated workday reports,
             # provided the series is recent and the window stays bounded.
-            fund_sessions = sessions if fund_id in etf else available
+            if fund_id in rates:continue
+            fund_sessions = sessions if source=='tsetmc-market' else available
             result = _five_recent(available, fund_sessions, requested, source)
             if result is not None:
                 rates[fund_id] = result

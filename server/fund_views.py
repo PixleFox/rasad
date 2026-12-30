@@ -1,6 +1,7 @@
 import re
 import math
 from fund_unit_adjustments import comparable_return
+from fund_return_policy import normalize as normalize_return, pair as return_pair
 from fund_display_names import with_display_name
 from datetime import date, timedelta
 
@@ -57,14 +58,12 @@ def aum_value(item):
 
 
 def actual_date(item):
-    if item.get('_rasadReturnSource') == 'tsetmc-market':
-        return item.get('_rasadReturnDate') or item.get('_rasadDataDate')
-    return item.get('_rasadDataDate')
+    return item.get('_rasadReturnDate') or item.get('_rasadDataDate')
 
 
 def public_fund(item, requested_date=None):
     """Normalize user-facing fields without modifying the stored snapshot."""
-    row = with_display_name(item, identity(item))
+    row = with_display_name(normalize_return(item, requested_date), identity(item))
     observations = item.get('_rasadFieldObservations') or {}
     units = observations.get('units') or {}
     if (units.get('eligible') is False and not units.get('source')
@@ -82,7 +81,7 @@ def public_fund_payload(payload):
 
 
 def light_fund(item, *, include_capacity=False):
-    item = with_display_name(item, identity(item))
+    item = with_display_name(normalize_return(item), identity(item))
     nav = source_value({key: item.get(key) for key in ('cancelNav', 'statisticalNav', 'issueNav')})
     return {
         'id': identity(item),
@@ -94,11 +93,13 @@ def light_fund(item, *, include_capacity=False):
         'dataDate': item.get('_rasadDataDate'),
         'aum': aum_value(item),
         'returns': {key: number(item.get(field)) for key, field in RETURN_FIELDS},
+        **({'returnPeriods':item['_rasadPeriodReturnBasis']} if item.get('_rasadPeriodReturnBasis') else {}),
         'nav': nav,
-        'returnValue': source_value(item),
+        'returnValue': ranking_number(item.get('_rasadReturnValue'),positive=True),
         **({'units': number(item['investedUnits'], positive=True)} if item.get('investedUnits') else {}),
         'returnDate': item.get('_rasadReturnDate') or item.get('_rasadDataDate'),
         'returnSource': item.get('_rasadReturnSource'),
+        **({'marketReturnValue':item['_rasadMarketReturnValue'],'marketReturnDate':item['_rasadMarketReturnDate']} if item.get('_rasadMarketReturnValue') else {}),
         **({'returnBasis': item['_rasadReturnBasis']} if item.get('_rasadReturnBasis') else {}),
         'isETF': item.get('typeOfInvest') == 'Negotiable',
         'manager': item.get('manager') or '',
@@ -297,19 +298,15 @@ def ranking_active(item, reference):
             return False
     return True
 
+def range_details(end_payload, start_payload):
+    starts = {identity(i):i for i in start_payload.get('items') or []}
+    return {identity(i):return_pair(starts.get(identity(i),{}),i,
+                start_payload.get('requestedDate') or start_payload.get('date'),
+                end_payload.get('requestedDate') or end_payload.get('date'))
+            for i in end_payload.get('items') or []}
+
 def range_values(end_payload, start_payload):
-    starts = {identity(item): item for item in start_payload.get('items') or []}
-    values = {}
-    for item in end_payload.get('items') or []:
-        key = identity(item)
-        start_item = starts.get(key, {})
-        start = source_value(start_item) if ranking_baseline_valid(start_item) else None
-        end = source_value(item) if ranking_baseline_valid(item) else None
-        sd, ed = ranking_observed_date(start_item, 'return'), ranking_observed_date(item, 'return')
-        # A stale observation used twice does not establish a return for a distinct interval.
-        same_source_day = bool((start_item.get('_rasadFieldObservations') or {}).get('return') and (item.get('_rasadFieldObservations') or {}).get('return') and sd and ed and sd >= ed and start_payload.get('date') != end_payload.get('date'))
-        values[key] = ranking_number(comparable_return(start_item, item)) if start and end and not same_source_day else None
-    return values
+    return {k:ranking_number(v['value']) if v else None for k,v in range_details(end_payload,start_payload).items()}
 
 
 def selection_coverage(items, payload):
@@ -334,7 +331,8 @@ def selection_coverage(items, payload):
 
 
 def rankings_payload(end_payload, start_payload, prior_payload, fund_type=0, mode='return', subtype='all'):
-    current_return = range_values(end_payload, start_payload)
+    details = range_details(end_payload,start_payload)
+    current_return = {k:ranking_number(v['value']) if v else None for k,v in details.items()}
     prior_return = range_values(start_payload, prior_payload)
     typed_items = [item for item in end_payload.get('items') or [] if ranking_active(item,end_payload.get('date')) and (not fund_type or int(item.get('fundType') or 0) == fund_type)]
     end_items = [item for item in typed_items if matches_subtype(item, fund_type, subtype)]
@@ -379,14 +377,16 @@ def rankings_payload(end_payload, start_payload, prior_payload, fund_type=0, mod
     for item in end_items:
         key = identity(item)
         row = light_fund(item)
+        detail = details.get(key) or {}
         rank = current_ranks.get(key)
         prior_rank = prior_ranks.get(key)
         row.update({
             'rank': rank, 'totalRanked': totals.get(group_key(item), 0),
             'priorRank': prior_rank, 'rankChange': prior_rank - rank if rank and prior_rank else None,
             'value': metric(item), 'rangeReturn': current_return.get(key), 'actualDate': ranking_observed_date(item, 'return'),
-            'rankingStartDate': ranking_observed_date(start_items.get(key, {}), 'return'),
-            'rankingEndDate': ranking_observed_date(item, 'return' if mode == 'return' else 'aum'),
+            'rankingStartDate': detail.get('start') if mode == 'return' else ranking_observed_date(start_items.get(key, {}), 'aum'),
+            'rankingEndDate': detail.get('end') if mode == 'return' else ranking_observed_date(item, 'aum'),
+            **({'returnBasis':detail.get('basis'),'returnSource':detail.get('source'),'returnDate':detail.get('end'),'actualDate':detail.get('end')} if mode=='return' else {}),
         })
         rows.append(row)
     rows.sort(key=lambda row: (row['rank'] is None, row['rank'] or 10**9, row['name']))

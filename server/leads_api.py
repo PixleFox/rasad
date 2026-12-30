@@ -18,6 +18,7 @@ from http_transfer import prepare_json
 from manager_catalog import CATALOG as MANAGER_CATALOG, annotate_payload as annotate_manager_payload
 
 from fipiran_store import compare_snapshot, fipiran_redemption_observations, fund_catalog_health, overlay_current_snapshot, read_compare_cache, write_compare_cache
+from fund_return_periods import enrich as enrich_return_periods
 from fund_views import detail_payload, light_payload, monthly_dividend_fixed_income_payload, prior_start, public_fund_payload, rankings_payload
 from fixed_income_rates import calculate_fixed_income_daily_rates, calculate_fixed_income_market_returns
 from fund_flow_history import calculate_category_flow_history, calculate_fund_flow_history
@@ -59,12 +60,14 @@ COMPARE_DTO_FIELDS = (
     'initiationDate', 'annualEfficiency', 'statisticalNav', 'cancelNav',
     'issueNav', 'investedUnits', 'websiteAddress', 'manager', 'stock', 'bond', 'lifecycle',
     'other', 'cash', 'deposit', 'dividendIntervalPeriod', 'smallSymbolName',
+    'dailyEfficiency', 'weeklyEfficiency', 'monthlyEfficiency', 'quarterlyEfficiency', 'sixMonthEfficiency', '_rasadPeriodReturnBasis',
     'insCode', '_rasadDataDate', '_rasadIdentityKey', '_rasadFirstSeen',
     '_rasadLastSeen', '_rasadIdentitySource',
     '_rasadUnitsSource', '_rasadUnitsDate', '_rasadFlowUnits',
     '_rasadFlowUnitsSource', '_rasadFlowUnitsDate', '_rasadFlowNav', '_rasadReturnBasis', '_rasadNavSource',
     '_rasadNavDate', '_rasadAumSource', '_rasadAumDate',
     '_rasadReturnValue', '_rasadReturnSource', '_rasadReturnDate',
+    '_rasadMarketReturnValue', '_rasadMarketReturnDate', '_rasadMarketReturnBasis',
     '_rasadRequestedDate', '_rasadFieldObservations', '_rasadDataQuality',
     '_rasadCapacityValid', '_rasadFundAtCapacity', '_rasadIssuedUnits',
     '_rasadMaxUnits', '_rasadRemainingUnits', '_rasadCapacityDataDate',
@@ -77,7 +80,7 @@ def compact_compare_payload(payload_json, fund_type=None):
     if fund_type is not None:
         payload['items'] = [item for item in payload.get('items', [])
                             if str(item.get('fundType')) == str(fund_type)]
-    payload = public_fund_payload(annotate_manager_payload(payload))
+    payload = public_fund_payload(enrich_return_periods(annotate_manager_payload(payload)))
     items = payload.get('items') or []
     payload['items'] = [
         {key: item[key] for key in COMPARE_DTO_FIELDS if key in item}
@@ -285,7 +288,7 @@ class Handler(BaseHTTPRequestHandler):
         if compact:
             payload_json = compact_compare_payload(payload_json, fund_type)
         else:
-            payload_json = json.dumps(public_fund_payload(annotate_manager_payload(json.loads(payload_json))), ensure_ascii=False, separators=(',', ':'))
+            payload_json = json.dumps(public_fund_payload(enrich_return_periods(annotate_manager_payload(json.loads(payload_json)))), ensure_ascii=False, separators=(',', ':'))
         self.send_json_bytes(
             200,
             payload_json.encode(),
@@ -973,7 +976,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             payload, cache_status = self.materialized_compare(requested_day)
             return self.send_json(
-                200, light_payload(payload, include_capacity=query.get('capacity') == ['1']),
+                200, light_payload(enrich_return_periods(payload), include_capacity=query.get('capacity') == ['1']),
                 self.fund_cache_control(requested_day),
                 {'X-Rasad-Cache': cache_status},
             )
@@ -987,7 +990,7 @@ class Handler(BaseHTTPRequestHandler):
         try:
             payload, cache_status = self.materialized_compare(requested_day)
             return self.send_json(
-                200, monthly_dividend_fixed_income_payload(payload),
+                200, monthly_dividend_fixed_income_payload(enrich_return_periods(payload)),
                 self.fund_cache_control(requested_day),
                 {'X-Rasad-Cache': cache_status},
             )
@@ -1001,7 +1004,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send_json(400, {'error': 'invalid request'})
         try:
             payload, cache_status = self.materialized_compare(requested_day)
-            detail = detail_payload(payload, fund_id)
+            detail = detail_payload(enrich_return_periods(payload), fund_id)
             if not detail:
                 return self.send_json(404, {'error': 'fund not found'})
             return self.send_json(
@@ -1028,7 +1031,7 @@ class Handler(BaseHTTPRequestHandler):
             end_payload, end_cache = self.materialized_compare(end_day)
             start_payload, _ = self.materialized_compare(start_day)
             prior_payload, _ = self.materialized_compare(prior_day)
-            result = rankings_payload(end_payload, start_payload, prior_payload, fund_type, mode, subtype)
+            result = rankings_payload(enrich_return_periods(end_payload), start_payload, prior_payload, fund_type, mode, subtype)
             result.update({'requestedStart': start_day, 'requestedEnd': end_day, 'type': fund_type, 'mode': mode, 'subtype': subtype})
             return self.send_json(
                 200, result,

@@ -658,9 +658,7 @@ def data_coverage(items, requested_day, data_day, fetched_at):
     undated = 0
     sources = set()
     for item in items:
-        observation_day = (item.get('_rasadReturnDate')
-                           if item.get('_rasadReturnSource') == 'tsetmc-market'
-                           else item.get('_rasadDataDate'))
+        observation_day = item.get('_rasadReturnDate') or item.get('_rasadDataDate')
         if not observation_day:
             undated += 1
         elif observation_day == data_day:
@@ -898,7 +896,7 @@ def compare_snapshot(requested_day, history_days=90, *, local_only=False):
             'aum': (item.get('fundSize'), item.get('netAsset')),
             'nav': (item.get('cancelNav'), item.get('statisticalNav'), item.get('issueNav')),
             'units': (item.get('investedUnits'),),
-            'return': (item.get('_rasadReturnValue'), item.get('cancelNav'), item.get('statisticalNav'), item.get('issueNav')),
+            'return': (item.get('_rasadReturnValue'),),
         }
         observations = {}
         for field, (source_key, date_key, fallback_source, fallback_date, max_age_days) in field_specs.items():
@@ -1018,7 +1016,7 @@ def _overlay_current_snapshot(payload, requested_day):
                     target['_rasadAumSource'] = 'fipiran-live-fallback'
                     target['_rasadAumDate'] = aum_day(source_item.get('date'), requested.isoformat()) if str(target.get('fundType')) == '22' else latest_fipiran['date']
                 target['_rasadNavSource'] = 'fipiran-live-fallback'
-                target['_rasadNavDate'] = latest_fipiran['date']
+                target['_rasadNavDate'] = str(source_item.get('date') or latest_fipiran['date'])[:10]
                 target['_rasadUnitsSource'] = 'fipiran-live-fallback'
                 target['_rasadUnitsDate'] = str(source_item.get('date') or latest_fipiran['date'])[:10]
                 target['_rasadFlowUnits'] = positive_number(source_item.get('investedUnits'))
@@ -1041,11 +1039,12 @@ def _overlay_current_snapshot(payload, requested_day):
             ('aum', positive_number(item.get('fundSize') or item.get('netAsset')), '_rasadAumSource', '_rasadAumDate'),
             ('nav', positive_number(item.get('cancelNav') or item.get('statisticalNav') or item.get('issueNav')), '_rasadNavSource', '_rasadNavDate'),
             ('units', positive_number(item.get('investedUnits')), '_rasadUnitsSource', '_rasadUnitsDate'),
+            ('return', positive_number(item.get('_rasadReturnValue')), '_rasadReturnSource', '_rasadReturnDate'),
         ):
             observed = item.get(date_key)
             age = (requested - date.fromisoformat(str(observed)[:10])).days if value and observed else None
             eligible = age is not None
-            if field == 'aum' and str(item.get('fundType')) in ('4', '22'):
+            if field in ('nav', 'return') or (field == 'aum' and str(item.get('fundType')) in ('4', '22')):
                 eligible = age is not None and 0 <= age <= 14
             observations[field] = {
                 'source': item.get(source_key) if value else None,
