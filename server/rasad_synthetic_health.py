@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Rasad low-rate public synthetic checks. No request/body/user identifiers in output."""
-import argparse, datetime as dt, fcntl, json, os, re, subprocess, sys
+import argparse, datetime as dt, fcntl, json, math, os, re, subprocess, sys
 from pathlib import Path
 from zoneinfo import ZoneInfo
 UTC=dt.timezone.utc
@@ -42,9 +42,20 @@ def check_body(kind,body,ctype,today,expected,max_age):
  meta["rows"]=len(items)
  if kind=="snapshot":
   if not {"date","fetchedAt","savedAt","items"}<=d.keys():return "snapshot_schema",meta
-  # required keys, not values; manager may legitimately be missing/unknown.
-  if not all({"id","name","dataDate"}<=x.keys() for x in items):return "snapshot_row_schema",meta
+  # Identity-only rows may not have a source observation. Numeric AUM always requires a real date.
+  if not all({"id","name"}<=x.keys() and x.get("id") and x.get("name") for x in items):return "snapshot_row_schema",meta
   meta["type_present"]=sum("type" in x for x in items);meta["aum_present"]=sum("aum" in x for x in items);meta["manager_present"]=sum("manager" in x for x in items)
+  meta["undated_empty"]=sum(not x.get("dataDate") and x.get("aum") is None for x in items)
+  meta["missing_aum"]=sum(x.get("aum") is None for x in items)
+  for x in items:
+   value=x.get("aum"); row_date=x.get("dataDate")
+   if value is not None:
+    if isinstance(value,bool) or not isinstance(value,(int,float)) or not math.isfinite(value) or value<0:return "snapshot_numeric_aum_invalid",meta
+    if not row_date:return "snapshot_row_schema",meta
+   if row_date:
+    try: observed=iso_date(row_date)
+    except (TypeError,ValueError):return "snapshot_row_date_invalid",meta
+    if observed>today:return "snapshot_row_date_future",meta
   if not meta["type_present"] or not meta["aum_present"]:return "snapshot_key_column_missing",meta
   if expected is not None and day<expected:return "snapshot_before_expected_date",meta
   if (today-day).days>max_age:return "snapshot_age_guard",meta
@@ -137,6 +148,14 @@ def self_test():
  assert check_body("snapshot",json.dumps(dict(base,date="2026-12-24")).encode(),"application/json",today,None,7)[0]=="date_future"
  assert check_body("snapshot",json.dumps(dict(base,items=base["items"]+[{"id":"u","name":"unknown","dataDate":"2026-12-21"}])).encode(),"application/json",today,None,7)[0]=="ok"
  assert check_body("snapshot",json.dumps(dict(base,items=[])).encode(),"application/json",today,None,7)[0]=="items_missing_or_empty"
+ identity={"id":"u","name":"unknown","type":21}
+ test=lambda row:check_body("snapshot",json.dumps(dict(base,items=base["items"]+[row])).encode(),"application/json",today,None,7)
+ assert test(identity)[0]=="ok" and test(identity)[1]["undated_empty"]==1
+ assert test(dict(identity,aum=0))[0]=="snapshot_row_schema"
+ assert test(dict(identity,aum=123,dataDate="2026-12-24"))[0]=="snapshot_row_date_future"
+ assert test(dict(identity,aum=123,dataDate="garbage"))[0]=="snapshot_row_date_invalid"
+ assert test(dict(identity,aum=-1,dataDate="2026-12-21"))[0]=="snapshot_numeric_aum_invalid"
+
  assert check_body("html",b"<html><title>ok</title><div id='root'></div><script src='/assets/main.js'></script></html>","text/html",today,None,7)[0]=="ok"
  assert check_body("html",b"<html><title>Gateway timeout</title></html>","text/html",today,None,7)[0]=="html_shell_invalid"
  c={"requestedDate":HIST_DATE.isoformat(),"date":HIST_DATE.isoformat(),"items":[{"regNo":"1","name":"x","netAsset":0,"_rasadDataDate":HIST_DATE.isoformat(),"_rasadIdentityKey":"id:1"}],"fetchedAt":"x","coverage":{"requestedDate":HIST_DATE.isoformat(),"dataDate":HIST_DATE.isoformat(),"total":1,"current":1,"fallback":0,"undated":0,"valid":1}}

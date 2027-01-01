@@ -17,7 +17,10 @@ def observed(day, requested, max_age=14):
     except (ValueError,TypeError):return None
 
 def candidates(item,requested):
-    day=observed(item.get('_rasadNavDate') or item.get('date') or item.get('_rasadDataDate'),requested)
+    nav_age=14
+    if str(item.get('regNo') or '')=='12093' and '2026-11-15' <= str(requested or '')[:10] <= '2026-12-20':
+        nav_age=3
+    day=observed(item.get('_rasadNavDate') or item.get('date') or item.get('_rasadDataDate'),requested,nav_age)
     out={}
     if day:
         # Never compare issuance NAV with redemption NAV. Use the same class and NAV field.

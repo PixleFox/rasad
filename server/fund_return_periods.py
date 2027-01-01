@@ -28,7 +28,7 @@ def baseline(day,bucket):
                 if not k:continue
                 old=results.get(k)
                 if old and old['_rasadNavDate']>=d:continue
-                results[k]={'_rasadIdentityKey':k,'_rasadNavDate':d,'_rasadNavSource':'fipiran',
+                results[k]={'_rasadIdentityKey':k,'regNo':item.get('regNo'),'_rasadNavDate':d,'_rasadNavSource':'fipiran',
                     **{k:item.get(k) for k in ('cancelNav','statisticalNav','issueNav','investedUnits')}}
     return results
 @lru_cache(maxsize=4)

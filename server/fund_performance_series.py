@@ -4,6 +4,7 @@ from zoneinfo import ZoneInfo
 from datetime import datetime
 import math
 from fund_unit_adjustments import adjustment_factor,suspected_unit_action
+from fund_master_store import reconcile_shared_class
 from functools import lru_cache
 
 TYPES={4,5,6,7,21,22,23}
@@ -54,7 +55,7 @@ def build(db,query):
             rq=','.join('?' for _ in regs)
             # PostgreSQL JSON only; use actual fund observation date, not the snapshot date.
             navrows=db.execute(f"""SELECT snapshot_date,j->>'regNo' AS reg,j->>'smallSymbolName' AS sym,
-              j->>'date' AS day,j->>'cancelNav' AS nav,j->>'investedUnits' AS units
+              j->>'date' AS day,j->>'cancelNav' AS nav,j->>'investedUnits' AS units,j->>'name' AS raw_name
               FROM fipiran_snapshots s CROSS JOIN LATERAL jsonb_array_elements(s.items_json::jsonb) j
               WHERE s.snapshot_date BETWEEN ? AND ? AND j->>'regNo' IN ({rq})
               ORDER BY snapshot_date""",((date.fromisoformat(start)-timedelta(days=14)).isoformat(),end)+tuple(regs)).fetchall()
@@ -66,7 +67,8 @@ def build(db,query):
                 day=str(r['day'] or '')[:10]; nv=positive(r['nav'])
                 if not nv or not start<=day<=end:continue
                 for f in byid.get(r['reg'],[]):
-                    if norm(f['symbol'])!=norm(r['sym']):continue
+                    corrected=reconcile_shared_class({'regNo':r['reg'],'name':r['raw_name'],'smallSymbolName':r['sym'],'date':r['day'],'cancelNav':nv})
+                    if corrected.get('_rasadSourceQuarantine') or norm(f['symbol'])!=norm(corrected.get('smallSymbolName')):continue
                     observations[f['fund_id']][day]=(nv,positive(r['units']))
         for r in db.execute(f"SELECT fund_id,nav_date,redemption_nav,issued_units FROM fund_tsetmc_latest WHERE fund_id IN ({mq}) AND nav_date BETWEEN ? AND ?",args+(start,end)).fetchall():
             nv=positive(r['redemption_nav'])
@@ -86,8 +88,11 @@ def build(db,query):
             observations[f['fund_id']]=vals
     for f in eligible:
         # Whole period uses one source; no mid-series stitching.
-        if len(observations[f['fund_id']])<2:
-            sources[f['fund_id']]='tsetmc-adjusted-closing'
+        k=f['fund_id']; obs=observations[k]; market_days=[x['observation_date'] for x in raw[k]]
+        affected=(str(f.get('reg_no'))=='12093' and start <= '2026-12-20' and end >= '2026-11-15')
+        lacks_boundary=bool(affected and obs and market_days and (min(obs)>min(market_days) or max(obs)<max(market_days)))
+        if len(obs)<2 or lacks_boundary:
+            sources[k]='tsetmc-adjusted-closing'
             vals={}; factor=1.0
             for r in raw[f['fund_id']]:
                 c,y=positive(r['closing_price']),positive(r['yesterday_price'])

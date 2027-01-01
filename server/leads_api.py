@@ -98,6 +98,63 @@ def stored_compare_json(day, time_bucket):
     return json.dumps(payload, ensure_ascii=False, separators=(',', ':')) if payload else None
 
 
+def commodity_session_quotes(db, metal, today=None):
+    """Historical underlying quote sets aligned to the fund's actual market session."""
+    from update_gold_portfolios import gregorian_to_jalali
+    today=today or datetime.now(TEHRAN).date()
+    dates=[today-timedelta(days=i) for i in range(8)]
+    iso_days=[x.isoformat() for x in dates]
+    jalali_days={("%04d/%02d/%02d" % gregorian_to_jalali(x.year,x.month,x.day)):x.isoformat() for x in dates}
+    symbols=('XAUUSD','USD','IR_GOLD_18K','IR_COIN_BAHAR','IR_COIN_EMAMI','IR_COIN_HALF','IR_COIN_QUARTER','IR_COIN_1G') if metal=='gold' else ('XAGUSD','USD')
+    codes=('GoldBar','GoldCoin') if metal=='gold' else ('SilverBar',)
+    # Limit queries to eight calendar days, then select the last observed quote
+    # at/before that session's close. No settlement dated the next session.
+    marks=','.join('?' for _ in symbols)
+    market_rows=db.execute(f"""SELECT symbol,name,price,unit,source_date,source_time,fetched_at
+        FROM gold_market_prices WHERE symbol IN ({marks})
+        AND source_date BETWEEN ? AND ?
+        ORDER BY source_time DESC,fetched_at DESC""",symbols+(min(iso_days),max(iso_days))).fetchall()
+    imarks=','.join('?' for _ in codes)
+    ime_rows=db.execute(f"""SELECT contract_code,contract_id,contract_description,commodity_name,
+        price_rial,price_type,contract_size,currency,source_date,last_update,fetched_at
+        FROM ime_gold_prices WHERE contract_code IN ({imarks})
+        AND source_date BETWEEN ? AND ? AND price_type='last_trade'
+        ORDER BY last_update DESC,fetched_at DESC""",codes+(min(jalali_days),max(jalali_days))).fetchall()
+    def acceptable(day,clock):
+        if not isinstance(clock,str) or not re.fullmatch(r'\d{2}:\d{2}:\d{2}',clock):return False
+        d=datetime.strptime(day,'%Y-%m-%d').date()
+        cap='15:00:00' if d.weekday()==3 else '18:00:00'
+        return clock<=cap
+    prices_by_day={};ime_by_day={}
+    for raw in market_rows:
+        r=dict(raw);day=r.get('source_date');clock=r.get('source_time')
+        if day in iso_days and acceptable(day,clock):
+            prices_by_day.setdefault(day,{}).setdefault(r['symbol'],r)
+    for raw in ime_rows:
+        r=dict(raw);day=jalali_days.get(r.get('source_date'));stamp=str(r.get('last_update') or '')
+        if day and stamp[:10]==day and acceptable(day,stamp[11:19]):
+            ime_by_day.setdefault(day,{}).setdefault(r['contract_code'],r)
+    results={}
+    for day,prices in prices_by_day.items():
+        ime=ime_by_day.get(day,{})
+        required=('USD','XAUUSD') if metal=='gold' else ('USD','XAGUSD')
+        if any(k not in prices for k in required) or any(k not in ime for k in codes):continue
+        clocks=[prices[k]['source_time'] for k in required]+[ime[k]['last_update'][11:19] for k in codes]
+        seconds=[sum(int(v)*m for v,m in zip(c.split(':'),(3600,60,1))) for c in clocks]
+        if max(seconds)-min(seconds)>5400:continue
+        try:
+            if metal=='gold':
+                value=calculate_gold_underlying_bubbles(prices,ime)
+                implied=calculate_gold_implied_dollars(prices) if all(k in prices for k in symbols) else None
+                results[day]={**value,'prices':prices,'imePrices':ime,'impliedDollarAssets':implied}
+            else:
+                value=calculate_silver_underlying_bubble(prices,ime['SilverBar'])
+                results[day]={**value,'prices':prices,'imePrice':ime['SilverBar']}
+        except (KeyError,TypeError,ValueError,ZeroDivisionError):
+            continue
+    return results
+
+
 def calculate_gold_underlying_bubbles(prices, ime_prices):
     ounce_usd = float(prices['XAUUSD']['price'])
     usd_toman = float(prices['USD']['price'])
@@ -774,6 +831,7 @@ class Handler(BaseHTTPRequestHandler):
               WHERE contract_code IN ('GoldBar', 'GoldCoin')
                 AND id=(SELECT id FROM ime_gold_prices WHERE contract_code=p.contract_code ORDER BY fetched_at DESC LIMIT 1)
             ''').fetchall()
+            session_quotes=commodity_session_quotes(db,'gold')
         prices = {row['symbol']: dict(row) for row in rows}
         ime_prices = {row['contract_code']: dict(row) for row in ime_rows}
         if any(symbol not in prices for symbol in symbols):
@@ -788,6 +846,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send_json(200, {
             **calculated,
             'impliedDollarAssets': implied_dollars,
+            'sessionQuotes':session_quotes,
             'prices': prices,
             'imePrices': ime_prices,
             'calculation': 'weighted underlying bubble = bar allocation × bar bubble + coin allocation × coin bubble',
@@ -808,6 +867,7 @@ class Handler(BaseHTTPRequestHandler):
               FROM ime_gold_prices WHERE contract_code='SilverBar'
               ORDER BY fetched_at DESC LIMIT 1
             ''').fetchone()
+            session_quotes=commodity_session_quotes(db,'silver')
         prices = {row['symbol']: dict(row) for row in price_rows}
         if any(symbol not in prices for symbol in ('XAGUSD', 'USD')) or not ime_row:
             return self.send_json(503, {'error': 'silver underlying prices unavailable'})
@@ -816,7 +876,7 @@ class Handler(BaseHTTPRequestHandler):
         except (KeyError, TypeError, ValueError, ZeroDivisionError):
             return self.send_json(503, {'error': 'invalid silver underlying prices'})
         self.send_json(200, {
-            **calculated, 'prices': prices, 'imePrice': dict(ime_row),
+            **calculated, 'prices': prices, 'imePrice': dict(ime_row), 'sessionQuotes':session_quotes,
             'calculation': 'intrinsic bubble = silver allocation × silver bar bubble',
         })
 

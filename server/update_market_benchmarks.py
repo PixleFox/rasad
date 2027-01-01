@@ -18,19 +18,26 @@ USER_AGENT = 'Rasad/1.0 (+https://ra100.ir)'
 
 
 def fetch_current():
-    key = KEY_PATH.read_text(encoding='utf-8').strip()
-    request = urllib.request.Request(BRSAPI_URL.format(key=key), headers={'User-Agent': USER_AGENT, 'Accept': 'application/json'})
-    with urllib.request.urlopen(request, timeout=35, context=ssl.create_default_context()) as response:
-        payload = json.loads(response.read().decode('utf-8'))
-    currency = {item.get('symbol'): item for item in payload.get('currency', [])}
-    gold = {item.get('symbol'): item for item in payload.get('gold', [])}
-    crypto = {item.get('symbol'): item for item in payload.get('cryptocurrency', [])}
-    # BRSAPI reports domestic assets in toman; history is stored in rial.
-    return {
-        'USD': float(currency['USD']['price']) * 10,
-        'GOLD18': float(gold['IR_GOLD_18K']['price']) * 10,
-        'BTCUSD': float(crypto['BTC']['price']),
+    """Timestamped positive quotes, in the exact units used by history."""
+    from update_exchange_rate import fetch_tgju_live_feed, parse_tgju_live_quote
+    from zoneinfo import ZoneInfo
+    feed = fetch_tgju_live_feed()
+    now = datetime.now(timezone.utc)
+    specs = {
+        'USD': ('price_dollar_rl', 'دلار آزاد', 'ریال', 1),
+        'GOLD18': ('geram18', 'طلای ۱۸ عیار', 'ریال/گرم', 1),
+        'BTCUSD': ('crypto-bitcoin', 'بیت‌کوین', 'USD', 1),
     }
+    result = {}
+    for asset, (slug, name, unit, divisor) in specs.items():
+        q = parse_tgju_live_quote(asset, slug, name, unit, divisor, feed.get(slug), now)
+        if now.timestamp() - q['time_unix'] > 36 * 3600:
+            raise ValueError(f'stale market benchmark quote: {asset}')
+        result[asset] = q
+    dates = {q['date'] for q in result.values()}
+    if len(dates) != 1:
+        raise ValueError('market benchmark quotes do not share a source date')
+    return result
 
 
 def fetch_stock_index_history():
@@ -81,14 +88,14 @@ def closest_start(db, asset, target_date):
         row = db.execute('''
           SELECT price_date, price, source_name, source_url
           FROM market_price_history
-          WHERE asset = ? AND ABS(price_date::date - ?::date) <= 7
+          WHERE asset = ? AND price > 0 AND ABS(price_date::date - ?::date) <= 7
           ORDER BY ABS(price_date::date - ?::date), price_date DESC LIMIT 1
         ''', (asset, target_date, target_date)).fetchone()
     else:
         row = db.execute('''
           SELECT price_date, price, source_name, source_url
           FROM market_price_history
-          WHERE asset = ? AND ABS(julianday(price_date) - julianday(?)) <= 7
+          WHERE asset = ? AND price > 0 AND ABS(julianday(price_date) - julianday(?)) <= 7
           ORDER BY ABS(julianday(price_date) - julianday(?)), price_date DESC LIMIT 1
         ''', (asset, target_date, target_date)).fetchone()
     if not row:
@@ -109,15 +116,16 @@ def validate_return(name, value):
 
 def main():
     now = datetime.now(timezone.utc)
-    today = now.date().isoformat()
-    target = (now.date() - timedelta(days=365)).isoformat()
-    current = fetch_current()
+    quotes = fetch_current()
+    today = quotes['USD']['date']
+    target = (datetime.fromisoformat(today).date() - timedelta(days=365)).isoformat()
+    current = {asset: q['price'] for asset, q in quotes.items()}
     index_history = fetch_stock_index_history()
     current['TEDPIX'] = index_history[-1]['price']
     live_meta = {
-        'USD': ('ریال', 'BRSAPI'),
-        'GOLD18': ('ریال/گرم', 'BRSAPI'),
-        'BTCUSD': ('USD', 'BRSAPI'),
+        'USD': ('ریال', 'TGJU'),
+        'GOLD18': ('ریال/گرم', 'TGJU'),
+        'BTCUSD': ('USD', 'TGJU'),
         'TEDPIX': ('واحد', 'TSETMC'),
     }
     with database_connect(DB_PATH) as db:
@@ -133,7 +141,7 @@ def main():
               ON CONFLICT(asset, price_date, source_name) DO UPDATE SET
                 price=excluded.price, stored_at=excluded.stored_at
             ''', (asset, today if asset != 'TEDPIX' else index_history[-1]['date'], price, unit, source,
-                  TSETMC_INDEX_URL if asset == 'TEDPIX' else 'https://brsapi.ir/', now.isoformat()))
+                  TSETMC_INDEX_URL if asset == 'TEDPIX' else {'USD': 'https://www.tgju.org/profile/price_dollar_rl', 'GOLD18': 'https://www.tgju.org/profile/geram18', 'BTCUSD': 'https://www.tgju.org/profile/crypto-bitcoin'}[asset], now.isoformat()))
         starts = {asset: closest_start(db, asset, target) for asset in current}
         usd_return = annual_return(starts['USD']['price'], current['USD'])
         gold_return = annual_return(starts['GOLD18']['price'], current['GOLD18'])
@@ -143,9 +151,9 @@ def main():
         for name, value in (('usd', usd_return), ('gold', gold_return), ('bitcoin_usd', btc_usd_return), ('bitcoin_toman', btc_toman_return), ('stock_index', index_return)):
             validate_return(name, value)
         sources = {
-            'usd': {'name': 'TGJU + BRSAPI', 'url': starts['USD']['source_url'], 'startDate': starts['USD']['price_date']},
-            'gold': {'name': 'TGJU + BRSAPI', 'url': starts['GOLD18']['source_url'], 'startDate': starts['GOLD18']['price_date']},
-            'bitcoin': {'name': 'CoinGecko + BRSAPI', 'url': starts['BTCUSD']['source_url'], 'startDate': starts['BTCUSD']['price_date']},
+            'usd': {'name': starts['USD']['source_name'] + ' + TGJU', 'url': starts['USD']['source_url'], 'startDate': starts['USD']['price_date'], 'endDate': quotes['USD']['date'], 'endTime': quotes['USD']['time']},
+            'gold': {'name': starts['GOLD18']['source_name'] + ' + TGJU', 'url': starts['GOLD18']['source_url'], 'startDate': starts['GOLD18']['price_date'], 'endDate': quotes['GOLD18']['date'], 'endTime': quotes['GOLD18']['time']},
+            'bitcoin': {'name': starts['BTCUSD']['source_name'] + ' + TGJU', 'url': starts['BTCUSD']['source_url'], 'startDate': starts['BTCUSD']['price_date'], 'endDate': quotes['BTCUSD']['date'], 'endTime': quotes['BTCUSD']['time']},
             'stockIndex': {'name': 'TSETMC', 'url': TSETMC_INDEX_URL, 'startDate': starts['TEDPIX']['price_date'], 'endDate': index_history[-1]['date']},
         }
         period_start = max(item['price_date'] for item in starts.values())

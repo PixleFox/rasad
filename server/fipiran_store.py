@@ -23,6 +23,7 @@ from fund_master_store import (
     identity_map as fund_master_identity_map,
     read_catalog as read_fund_master_catalog,
     resolve_from_map as resolve_master_fund_id,
+    reconcile_shared_class,
     sync_items as sync_fund_master_items,
 )
 from tsetmc_fund_store import (
@@ -132,7 +133,7 @@ def fetch_tsetmc_instrument(ins_code):
 
 def reconcile_snapshot_items(items):
     """Deduplicate corrupt Fipiran identities and repair unusable ETF names."""
-    items = drop_incomplete_tradable_aliases(items)
+    items = drop_incomplete_tradable_aliases([item for item in map(reconcile_shared_class,items) if not item.get("_rasadSourceQuarantine")])
     groups = {}
     order = []
     unkeyed = []
@@ -231,7 +232,12 @@ def connect():
     return db
 
 
-def snapshot_revision(db=None):
+def class_cache_version(requested_day=None):
+    affected = requested_day and "2026-11-15" <= requested_day <= "2026-12-20"
+    return COMPARE_SCHEMA_VERSION + ("-agah-class-v1" if affected else "")
+
+
+def snapshot_revision(db=None, requested_day=None):
     """Cheap fingerprint used to invalidate materialized compare responses."""
     owns_connection = db is None
     db = db or connect()
@@ -253,7 +259,7 @@ def snapshot_revision(db=None):
                  COALESCE(MAX(nav_date), '') AS nav_date
           FROM fund_tsetmc_latest
         ''').fetchone()
-        return f"{COMPARE_SCHEMA_VERSION}:{row['count']}:{row['latest']}:{row['items']}:{row['historical_fetch']}:{master['count']}:{tsetmc['count']}:{tsetmc['aum_date']}:{tsetmc['nav_date']}"
+        return f"{class_cache_version(requested_day)}:{row['count']}:{row['latest']}:{row['items']}:{row['historical_fetch']}:{master['count']}:{tsetmc['count']}:{tsetmc['aum_date']}:{tsetmc['nav_date']}"
     finally:
         if owns_connection:
             db.close()
@@ -266,12 +272,12 @@ def read_compare_cache(requested_day):
             'SELECT payload_json, source_revision, generated_at FROM fipiran_compare_cache WHERE requested_date=?',
             (requested_day,),
         ).fetchone()
-        if not row or not str(row['source_revision'] or '').startswith(COMPARE_SCHEMA_VERSION + ':'):
+        if not row or not str(row['source_revision'] or '').startswith(class_cache_version(requested_day) + ':'):
             return None
         return {
             'payloadJson': row['payload_json'],
             'generatedAt': row['generated_at'],
-            'fresh': row['source_revision'] == snapshot_revision(db),
+            'fresh': row['source_revision'] == snapshot_revision(db, requested_day),
         }
 
 
@@ -286,7 +292,7 @@ def write_compare_cache(requested_day, payload):
             payload_json=excluded.payload_json,
             source_revision=excluded.source_revision,
             generated_at=excluded.generated_at
-        ''', (requested_day, payload_json, snapshot_revision(db), generated_at))
+        ''', (requested_day, payload_json, snapshot_revision(db, requested_day), generated_at))
     return payload_json
 
 
@@ -323,7 +329,7 @@ def read_snapshot(day):
         ).fetchone()
     if not row:
         return None
-    return {'date': day, 'items': json.loads(row['items_json']), 'fetchedAt': row['fetched_at']}
+    return {'date': day, 'items': [reconcile_shared_class(item) for item in json.loads(row['items_json'])], 'fetchedAt': row['fetched_at']}
 
 
 def read_snapshots(days):
@@ -342,7 +348,7 @@ def read_snapshots(days):
     return {
         row['snapshot_date']: {
             'date': row['snapshot_date'],
-            'items': json.loads(row['items_json']),
+            'items': [reconcile_shared_class(item) for item in json.loads(row['items_json'])],
             'fetchedAt': row['fetched_at'],
         }
         for row in rows
@@ -382,7 +388,7 @@ def read_older_stored_snapshots(before_day, limit=180):
     return [
         {
             'date': row['snapshot_date'],
-            'items': json.loads(row['items_json']),
+            'items': [reconcile_shared_class(item) for item in json.loads(row['items_json'])],
             'fetchedAt': row['fetched_at'],
         }
         for row in rows
@@ -634,7 +640,7 @@ def rebuild_registry_if_empty():
             return
         rows = db.execute('SELECT snapshot_date, items_json, fetched_at FROM fipiran_snapshots ORDER BY fetched_at ASC').fetchall()
         for row in rows:
-            upsert_registry_items(db, row['snapshot_date'], json.loads(row['items_json']), row['fetched_at'])
+            upsert_registry_items(db, row['snapshot_date'], [reconcile_shared_class(item) for item in json.loads(row['items_json'])], row['fetched_at'])
 
 
 def read_registry_for(requested):

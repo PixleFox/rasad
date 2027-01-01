@@ -36,6 +36,62 @@ def normalize_text(value):
     ).strip()
 
 
+# The four separately traded classes share one regulatory registration.
+# Source labels confirmed against TSETMC instrument identities; only recognized names.
+_SHARED_AGAH_CLASSES = {
+ 'صندوقسرمایهگذاریصنایعآگاه3-بخشی': ('آلیاژ', '52497713622747990'),
+ 'صندوقسرمایهگذاریصنایعآگاه4-بخشی': ('بانکا', '37120336886630649'),
+ 'صندوقسرمایهگذاریصنایعآگاه2-بخشی': ('اتوآگاه', '6328167131743522'),
+ 'صندوقسرمایهگذاریصنایعآگاه1-بخشی': ('پتروآگاه', '37828981835497620'),
+ 'بخشیصنایعآگاه': ('پتروآگاه', '37828981835497620'),
+ 'صندوقسرمایهگذاریبخشیآلیاژ': ('آلیاژ', '52497713622747990'),
+ 'صندوقسرمایهگذاریبخشیاتوآگاه': ('اتوآگاه', '6328167131743522'),
+ 'صندوقسرمایهگذاریبخشیبانکا': ('بانکا', '37120336886630649'),
+ 'صندوقسرمایهگذاریبخشیپتروآگاه': ('پتروآگاه', '37828981835497620'),
+ 'آلیاژ': ('آلیاژ', '52497713622747990'),
+ 'اتوآگاه': ('اتوآگاه', '6328167131743522'),
+ 'بانکا': ('بانکا', '37120336886630649'),
+ 'پتروآگاه': ('پتروآگاه', '37828981835497620'),
+}
+# Independently checked against dated official closing prices and issuer class
+# identities. Affected raw records are retained but not treated as valid observations.
+_SHARED_AGAH_BAD_NAV = {
+ '52497713622747990': {
+  ('2026-11-15',19238),('2026-11-17',19677),('2026-11-20',19899),
+  ('2026-11-21',20186),('2026-11-22',20620),('2026-11-23',20816),('2026-11-24',21269)
+ },
+ '6328167131743522': {
+  ('2026-11-16',45615),('2026-11-16',45607),('2026-11-17',45487),
+  ('2026-11-20',45175),('2026-11-21',44724),('2026-11-22',45376),
+  ('2026-11-23',46080),('2026-11-24',47145)
+ }
+}
+def reconcile_shared_class(item):
+    if str(item.get('regNo') or '').strip() != '12093':
+        return item
+    label=normalize_text(item.get('name')).replace(' ', '').replace('\u200c','')
+    match=_SHARED_AGAH_CLASSES.get(label)
+    if not match:
+        return item
+    symbol, code=match
+    result=item
+    if str(item.get('insCode') or '') != code or item.get('smallSymbolName') != symbol:
+        result=dict(item, insCode=code, smallSymbolName=symbol)
+        if 'symbol' in result:
+            result['symbol']=symbol
+        if result.get('aliases'):
+            result['aliases']=[a for a in result['aliases'] if not str(a).startswith(('tsetmc:', 'fipiran:'))]
+    try:
+        bad=(str(item.get('date') or '')[:10],float(item.get('cancelNav'))) in _SHARED_AGAH_BAD_NAV.get(code,set())
+    except (TypeError,ValueError):
+        bad=False
+    if bad:
+        result=dict(result, _rasadSourceQuarantine=True)
+        # All dynamic fields in a wrong class record are unreliable. Never synthesize zero.
+        for key in ('cancelNav','statisticalNav','issueNav','fundSize','netAsset','investedUnits','dailyEfficiency','weeklyEfficiency','monthlyEfficiency','quarterlyEfficiency','sixMonthEfficiency','annualEfficiency'):
+            result.pop(key,None)
+    return result
+
 def has_value(value):
     if value is None:
         return False
@@ -500,6 +556,9 @@ def identity_map(db):
 
 
 def resolve_from_map(item, mapping):
+    item = reconcile_shared_class(item)
+    if item.get("_rasadSourceQuarantine"):
+        return ""
     for key in source_keys(item):
         if key in mapping:
             return mapping[key]
